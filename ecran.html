@@ -79,12 +79,8 @@ button:focus-visible,input:focus-visible+span{outline:4px solid #fff;outline-off
 @keyframes respire{from{transform:scale(1,.975)}to{transform:scale(1.02,1)}}
 .mo[data-dort]{animation:ronfle 2.8s infinite ease-in-out!important}
 @keyframes ronfle{0%,100%{transform:scale(1.05,.92)}45%{transform:scale(.97,1.05)}}
-.morve{animation:morve 2.8s infinite ease-in-out}
-@keyframes morve{0%,100%{transform:scale(1.15)}45%{transform:scale(.25)}}
-.bave{animation:bave 5.6s infinite ease-in-out}
-@keyframes bave{0%,100%{transform:scaleY(.35)}70%{transform:scaleY(1.35)}85%{transform:scaleY(.5)}}
-.zz{opacity:0;animation:zz 2.8s infinite}
-@keyframes zz{0%{opacity:0;transform:translate(-8px,12px)}25%,60%{opacity:1}100%{opacity:0;transform:translate(6px,-12px)}}
+.morve,.bave,.zz{opacity:0}
+@media(prefers-reduced-motion:reduce){.zz{opacity:1}}
 .mo.g:not(.saute){animation:guette 2.6s infinite ease-in-out}
 @keyframes guette{0%,60%,100%{transform:none}70%{transform:rotate(-4deg)}80%{transform:rotate(4deg)}90%{transform:rotate(-2deg)}}
 .j.neuf{animation:tombe .7s cubic-bezier(.3,1.5,.5,1)}
@@ -329,7 +325,7 @@ const TRANSITIONS = {
     const x = acteur([1, 1, ''], 34, 'top:62vh;width:42vh'), g = acteur('grenouille', 34, 'transform-origin:50% 100%', x);
     anime(x, ['translateX(-45vh)', 'translateX(104vw)'], 2100);
     anime(g, [{transform: 'scale(1.18,.78)', easing: 'cubic-bezier(.1,.7,.4,1)'}, {transform: 'translateY(-44vh) scale(.92,1.12)'}], 350, {iterations: 6, direction: 'alternate'});
-    [0, 700, 1400].forEach((t, i) => plus(() => { i % 2 ? Son.boing() : Son.grenouille(.8 + i * .15) }, t + 20));
+    [0, 700, 1400].forEach((t, i) => plus(() => { Son.boing() }, t + 20));
     return 2150;
   },
   ovni(st, plus) {
@@ -370,11 +366,25 @@ function confettis(n = 70) {
 /* les Blees visibles en bas de l'écran chantent dans la musique : chacun bouge au moment de son cri */
 const chanteurs = () => $('#js').getClientRects().length && getComputedStyle($('#js')).visibility !== 'hidden' ? [...$('#js').querySelectorAll('.j:not(.parti)')] : [];
 let dormeurs = new Set();
-/* de temps en temps, un endormi ronfle pour de bon */
-setInterval(() => {
-  const l = [...document.querySelectorAll('#js .parti')].filter(x => x.getClientRects().length);
-  if (l.length && $('#pause').hidden) Son.ronfle();
-}, 11200);
+/* chaque endormi fait un seul truc à la fois, tiré au hasard et à son propre rythme */
+const entre2 = (a, b) => a + Math.random() * (b - a);
+const SIESTE = {
+  morve(x) { const d = entre2(3200, 5200), t = n => `scale(${n})`; x.querySelector('.morve').animate([{transform: t(0), opacity: 1}, {transform: t(.9), offset: .28}, {transform: t(.45), offset: .45}, {transform: t(1.35), offset: .9}, {transform: t(1.35), opacity: 1, offset: .96}, {transform: t(1.8), opacity: 0}], {duration: d, easing: 'ease-in-out'}); return d },
+  bave(x) { const d = entre2(3000, 5000), t = n => `scaleY(${n})`; x.querySelector('.bave').animate([{transform: t(0), opacity: 1}, {transform: t(.6), offset: .3}, {transform: t(1.6), offset: .75}, {transform: t(.2), opacity: 1, offset: .92}, {transform: t(0), opacity: 0}], {duration: d, easing: 'ease-in-out'}); return d },
+  zz(x) { x.querySelectorAll('.zz').forEach((z, i) => z.animate([{transform: 'translate(-8px,12px)', opacity: 0}, {opacity: 1, offset: .3}, {opacity: 1, offset: .65}, {transform: 'translate(8px,-14px)', opacity: 0}], {duration: 1900, delay: (i >> 1) * 650})); return 3200 },
+  ronfle(x) { x.animate([{transform: 'none'}, {transform: 'scale(1.16,1.1)', offset: .42}, {transform: 'scale(1.14,1.08) rotate(1.5deg)', offset: .5}, {transform: 'scale(.94,.9)', offset: .8}, {transform: 'none'}], {duration: 2300, easing: 'ease-in-out'}); if (performance.now() - ronfle > 9000) { ronfle = performance.now(); Son.ronfle() } return 2300 },
+};
+let ronfle = 0;
+if (!calme) setInterval(() => {
+  if (!$('#pause').hidden) return;
+  const now = performance.now();
+  for (const x of document.querySelectorAll('.mo[data-dort]')) {
+    if (!x.prochain) { x.prochain = now + entre2(150, 2200); x.style.setProperty('animation-duration', entre2(2.6, 4.2) + 's', 'important'); x.style.setProperty('animation-delay', -entre2(0, 4) + 's', 'important') }
+    if (now < x.prochain || !x.getClientRects().length) continue;
+    const k = Object.keys(SIESTE).filter(e => e !== x.effet); x.effet = k[Math.random() * k.length | 0];
+    x.prochain = now + SIESTE[x.effet](x) + entre2(300, 2600);
+  }
+}, 150);
 Son.choeur = () => chanteurs().length;
 Son.chanteur = qui => {
   if (calme) return; const l = chanteurs();
