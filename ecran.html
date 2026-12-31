@@ -23,7 +23,11 @@ p{font-size:calc(2.8*var(--u));max-width:30em}
 p:empty{display:none}
 .pan{background:var(--pan);color:var(--pantxt);border:calc(.6*var(--u)) solid var(--bord);border-radius:calc(3*var(--u));padding:calc(1.6*var(--u)) calc(3.5*var(--u))}
 .et{background:var(--btn);color:var(--btntxt);border:calc(.4*var(--u)) solid var(--bord);border-radius:calc(1.4*var(--u));padding:calc(.5*var(--u)) calc(2*var(--u))}
-.num{position:fixed;top:calc(2.6*var(--u));left:calc(2.4*var(--u));font-size:calc(2.4*var(--u))}
+/* le jeu en cours : une étiquette plate, dans le flux pour ne rien recouvrir */
+#jeu{flex:none;align-self:flex-start;height:calc(4.4*var(--u));margin:calc(1.8*var(--u)) 0 0 calc(2*var(--u));display:flex;align-items:center;gap:calc(1*var(--u));padding:0 calc(1.4*var(--u)) 0 calc(.5*var(--u));border-radius:calc(1.2*var(--u));background:#16102b;color:#fff;font:400 calc(2.1*var(--u))/1 'Lilita One',system-ui,sans-serif;white-space:nowrap}
+#jeu[hidden]{display:none}
+#jeu .ic{width:calc(3.4*var(--u));height:calc(3.4*var(--u));padding:calc(.3*var(--u));border-radius:calc(.8*var(--u));background:#ffd84a;overflow:visible;flex:none}
+#jeu i{font-style:normal;color:#ffd84a}
 .carte{background:var(--btn);color:var(--btntxt);border:calc(.45*var(--u)) solid var(--bord);border-radius:calc(1.6*var(--u));padding:calc(1.1*var(--u)) calc(2*var(--u));text-align:left;overflow-wrap:anywhere}
 .ic{width:calc(17*var(--u));height:calc(17*var(--u));flex:none;overflow:visible}
 .ic.p{width:calc(9*var(--u));height:calc(9*var(--u))}
@@ -198,6 +202,7 @@ fieldset{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:calc(.7*var
 <div id="deco"></div>
 <div id="flot" aria-hidden="true"></div>
 <div id="temps"></div>
+<div id="jeu" hidden></div>
 <main id="m"></main>
 <footer id="js"></footer>
 <div id="ctl">
@@ -296,63 +301,84 @@ function acteur(quoi, h, css = '', dans = $('#rideau')) {
 }
 const anime = (el, images, duration, o) => el.animate(images.map(x => typeof x === 'string' ? {transform: x} : x), {duration, fill: 'both', ...o});
 const secoue = () => anime(m, ['translate(14px,-10px)', 'translate(-14px,10px)', 'none'], 85, {iterations: 7, fill: 'none'});
+/* chaque transition ferme l'écran, renvoie [durée, ouvre] ; le nouvel écran se dessine derrière, puis ouvre() dégage tout */
+const toile = (fond, css = '', dans = $('#rideau')) => { const x = document.createElement('div'); x.style.cssText = `position:absolute;left:-2vw;top:-2vh;width:104vw;height:104vh;background:${fond};${css}`; dans.append(x); return x };
 const TRANSITIONS = {
   bandes(st) {
     const c = STYLES[st]; Son.souffle();
     $('#rideau').innerHTML = [c[2], c[5], c[0], c[4]].map((x, i) => `<i style="top:${i * 25 - .5}%;background:${x}"></i>`).join('');
-    [...$('#rideau').children].forEach((x, i) => anime(x, ['none', `translateX(${i % 2 ? '' : '-'}110%)`], 480, {delay: 90 + i * 70, easing: 'cubic-bezier(.6,0,.9,.5)'}));
-    return 800;
+    const l = [...$('#rideau').children], X = (i, s) => `translateX(${i % 2 ? s : -s}%)`;
+    l.forEach((x, i) => anime(x, [X(i, 112), 'none'], 300, {delay: i * 45, easing: 'cubic-bezier(.2,.7,.3,1)'}));
+    return [450, () => { l.forEach((x, i) => anime(x, ['none', X(i, -112)], 360, {delay: i * 45, easing: 'cubic-bezier(.6,0,.9,.5)'})); return 510 }];
   },
+  /* l'avion tire un rideau de théâtre, revient, et s'écrase dedans */
   avion(st, plus) {
-    const a = acteur('avion', 24); Son.chute(1);
-    anime(a, [{transform: 'translate(-45vh,8vh) rotate(-6deg)'}, {transform: 'translate(34vw,10vh) rotate(4deg)', offset: .5}, {transform: 'translate(58vw,56vh) rotate(62deg)'}], 1000, {easing: 'ease-in'});
-    for (let i = 0; i < 8; i++) { // fumée
-      const q = i / 8, f = acteur([100, 100, trait('M50 10A40 40 0 1 0 50 90A40 40 0 1 0 50 10Z', i % 2 ? '#6b6580' : '#d9d5e6')], 9, `left:${8 + q * 52}vw;top:${q < .5 ? 16 : 16 + (q - .5) * 90}vh;z-index:-1`);
-      anime(f, [{transform: 'scale(0)', opacity: 1}, {transform: 'scale(1.1) translateY(-3vh)', opacity: 1, offset: .5}, {transform: 'scale(.7) translateY(-9vh)', opacity: 0}], 800, {delay: 330 + q * 620});
-    }
-    plus(() => {
-      a.remove(); Son.boum(); secoue();
-      const b = acteur([600, 600, `<g transform="translate(300 300)">${etoile(12, 300, 170, '#ff5147')}${etoile(11, 225, 125, '#ff8a1f')}${etoile(10, 150, 85, '#ffe03a')}${etoile(9, 80, 45, '#fff', 6)}</g>`], 150, 'left:calc(66vw - 75vh);top:-5vh');
-      anime(b, [{transform: 'scale(0) rotate(-30deg)', opacity: 1}, {transform: 'scale(1.15)', opacity: 1, offset: .25}, {transform: 'scale(1) rotate(6deg)', opacity: 1, offset: .6}, {transform: 'scale(1.3) rotate(10deg)', opacity: 0}], 850);
-      ['avion', 'canard'].forEach((_, i) => { // l'hélice et une roue s'échappent
-        const d = acteur([80, 80, i ? '<circle cx="40" cy="40" r="26" fill="#fff" stroke="#16102b" stroke-width="18"/>' : trait('M36 2Q50 40 36 78Q26 40 36 2Z', '#fff')], 9, 'left:62vw;top:62vh');
-        anime(d, ['none', {transform: `translate(${i ? 22 : -34}vw,-52vh) rotate(500deg)`, offset: .45}, `translate(${i ? 38 : -58}vw,50vh) rotate(1300deg)`], 1300);
-      });
-    }, 960);
-    return 2400;
+    const v = toile('none'), plis = 'repeating-linear-gradient(90deg,#8e0f2c 0 1.2vw,#d4213f 3vw,#f0405a 4.200vw,#d4213f 5.400vw,#8e0f2c 7.200vw)', bord = `border:solid ${N};box-shadow:inset 0 -5vh 0 #ffd21f,inset 0 -6vh 0 ${N};`;
+    const g = toile(plis, bord + 'left:0;top:0;width:52.5vw;border-width:0 .4vw 0 0', v), d = toile(plis, bord + 'left:52vw;top:0;width:52vw;border-width:0 .8vw 0 .4vw', v);
+    const a = acteur('avion', 26, 'left:calc(104vw - 3vh);top:34vh', v); Son.souffle();
+    anime(v, ['translateX(-108vw)', 'none'], 950, {easing: 'cubic-bezier(.4,0,.7,1)'}); anime(a, ['rotate(-5deg)', 'translateY(-3vh) rotate(5deg)'], 240, {iterations: 4, direction: 'alternate'});
+    return [970, () => {
+      a.remove(); Son.chute(.5);
+      const b = acteur('avion', 30); anime(b, ['translate(-40vh,-34vh) rotate(18deg)', 'translate(calc(50vw - 24vh),34vh) rotate(48deg)'], 560, {easing: 'ease-in'});
+      plus(() => {
+        b.remove(); Son.boum(); secoue();
+        anime(g, ['none', 'translate(-75vw,-8vh) rotate(-24deg)'], 750, {easing: 'cubic-bezier(.2,.5,.6,1)'}); anime(d, ['none', 'translate(75vw,-8vh) rotate(24deg)'], 750, {easing: 'cubic-bezier(.2,.5,.6,1)'});
+        const e = acteur([600, 600, `<g transform="translate(300 300)">${etoile(12, 300, 170, '#ff5147')}${etoile(11, 225, 125, '#ff8a1f')}${etoile(10, 150, 85, '#ffe03a')}${etoile(9, 80, 45, '#fff', 6)}</g>`], 130, 'left:calc(50vw - 65vh);top:-15vh');
+        anime(e, [{transform: 'scale(0) rotate(-30deg)', opacity: 1}, {transform: 'scale(1.15)', opacity: 1, offset: .3}, {transform: 'scale(1) rotate(6deg)', opacity: 1, offset: .55}, {transform: 'scale(1.3) rotate(10deg)', opacity: 0}], 800);
+        [0, 1].forEach(i => { // l'hélice et une roue s'échappent
+          const p = acteur([80, 80, i ? '<circle cx="40" cy="40" r="26" fill="#fff" stroke="#16102b" stroke-width="18"/>' : trait('M36 2Q50 40 36 78Q26 40 36 2Z', '#fff')], 9, 'left:48vw;top:46vh');
+          anime(p, ['none', {transform: `translate(${i ? 22 : -26}vw,-40vh) rotate(500deg)`, offset: .45}, `translate(${i ? 38 : -44}vw,64vh) rotate(1300deg)`], 1200);
+        });
+      }, 560);
+      return 1800;
+    }];
   },
+  /* deux bonds, un plat contre la vitre, puis elle glisse */
   grenouille(st, plus) {
-    const x = acteur([1, 1, ''], 34, 'top:62vh;width:42vh'), g = acteur('grenouille', 34, 'transform-origin:50% 100%', x);
-    anime(x, ['translateX(-45vh)', 'translateX(104vw)'], 2100);
-    anime(g, [{transform: 'scale(1.18,.78)', easing: 'cubic-bezier(.1,.7,.4,1)'}, {transform: 'translateY(-44vh) scale(.92,1.12)'}], 350, {iterations: 6, direction: 'alternate'});
-    [0, 700, 1400].forEach((t, i) => plus(() => { Son.boing() }, t + 20));
-    return 2150;
+    const L = innerWidth, H = innerHeight, D = Math.hypot(L, H) * 1.15, v = toile('none');
+    const r = toile('#2ee07a', `left:calc(52vw - ${D / 2}px);top:calc(52vh - ${D / 2}px);width:${D}px;height:${D}px;border-radius:50%;box-shadow:inset 0 0 0 1vh ${N}`, v), g = acteur('grenouille', 34, 'left:calc(52vw - 21vh);top:35vh;transform-origin:50% 60%', v);
+    anime(r, ['scale(0)', 'scale(0)', 'none'].map((t, i) => ({transform: t, offset: [0, .74, 1][i]})), 1050, {easing: 'linear'});
+    anime(g, [{transform: 'translate(-75vw,38vh)', easing: 'cubic-bezier(.1,.7,.4,1)'}, {transform: 'translate(-56vw,-8vh) scale(.92,1.1)', offset: .18, easing: 'ease-in'}, {transform: 'translate(-38vw,38vh) scale(1.18,.78)', offset: .36, easing: 'cubic-bezier(.1,.7,.4,1)'}, {transform: 'translate(-18vw,-8vh) scale(.92,1.1)', offset: .54, easing: 'ease-in'}, {transform: 'translateY(34vh) scale(1.25,.7)', offset: .74}, {transform: 'scale(2.7)'}], 1050);
+    plus(Son.boing, 20); plus(Son.boing, 380); plus(Son.boing, 780);
+    return [1070, () => { Son.tampon(false); anime(g, ['scale(2.7)', 'scale(3,2.4)', 'scale(2.7)'], 200); anime(v, [{transform: 'none'}, {transform: 'translateY(6vh)', offset: .45}, {transform: `translateY(${(D + H) / 2 + 20}px)`}], 1150, {delay: 150, easing: 'ease-in'}); return 1300 }];
   },
+  /* la soucoupe hisse la nuit, prend la vache et repart avec */
   ovni(st, plus) {
-    const o = acteur('ovni', 22, 'left:calc(50vw - 24vh);top:3vh;z-index:1'), v = acteur('vache', 22, 'left:calc(50vw - 15vh);top:74vh');
-    const r = acteur([200, 300, '<path d="M70 0H130L200 300H0Z" fill="#fff36b" opacity=".6"/>'], 78, 'left:calc(50vw - 26vh);top:20vh;transform-origin:50% 0;z-index:-1'); Son.ovni(1.9);
-    anime(o, [{transform: 'translateX(-90vw) rotate(-14deg)', easing: 'ease-out'}, {transform: 'none', offset: .25}, {transform: 'rotate(4deg)', offset: .5}, {transform: 'none', offset: .75, easing: 'ease-in'}, {transform: 'translate(80vw,-30vh) rotate(-20deg)'}], 2200);
-    anime(r, [{transform: 'scaleX(0)', opacity: 0}, {transform: 'none', opacity: 1, offset: .2}, {transform: 'none', opacity: 1, offset: .8}, {transform: 'scaleX(0)', opacity: 0}], 1200, {delay: 500});
-    anime(v, [{transform: 'translateY(30vh)'}, {transform: 'none', offset: .25}, {transform: 'none', offset: .4}, {transform: 'translateY(-60vh) rotate(320deg) scale(.1)', offset: .99}, {transform: 'translateY(-60vh) scale(0)'}], 1650);
-    plus(Son.meuh, 650);
-    return 2250;
+    const ciel = Array.from({length: 34}, (_, i) => `radial-gradient(circle at ${(i * 37.7 + 5) % 100}% ${(i * 23.3 + 9) % 74}%,#fff ${i % 3 ? .16 : .3}vh,#0000 ${i % 3 ? .24 : .4}vh)`).join(',');
+    const v = toile(`${ciel},linear-gradient(#1c1147 0 82%,#1fae57 82% 100%)`), o = acteur('ovni', 24, 'left:calc(52vw - 26vh);top:7vh;z-index:1', v), w = acteur('vache', 22, 'left:calc(52vw - 15vh);top:72vh', v);
+    const r = acteur([200, 300, '<path d="M70 0H130L200 300H0Z" fill="#fff36b" opacity=".6"/>'], 72, 'left:calc(52vw - 24vh);top:25vh;transform-origin:50% 0;opacity:0', v); Son.ovni(1.9);
+    anime(v, ['translateY(110vh)', 'none'], 750, {easing: 'cubic-bezier(.2,.7,.3,1)'});
+    return [770, () => {
+      plus(Son.meuh, 120);
+      anime(r, [{transform: 'scaleX(0)', opacity: 0}, {transform: 'none', opacity: 1, offset: .25}, {transform: 'none', opacity: 1, offset: .8}, {transform: 'scaleX(0)', opacity: 0}], 950);
+      anime(w, [{transform: 'none'}, {transform: 'none', offset: .15}, {transform: 'translateY(-56vh) rotate(320deg) scale(.1)', offset: .99}, {transform: 'translateY(-56vh) scale(0)'}], 900);
+      anime(v, ['none', 'translateY(5vh)', 'translateY(-112vh)'].map((t, i) => ({transform: t, offset: [0, .25, 1][i]})), 600, {delay: 930, easing: 'ease-in'});
+      return 1530;
+    }];
   },
+  /* la baignoire déborde, puis se vide */
   canards(st, plus) {
-    for (let i = 0; i < 11; i++) {
-      const h = 13 + i * 37 % 15, x = acteur([1, 1, ''], h, `top:${8 + i * 29 % 72}vh;width:${h * 1.15}vh`), c = acteur('canard', h, 'transform-origin:50% 90%', x), t = i * 53 % 500;
-      anime(x, ['translateX(-35vh)', 'translateX(106vw)'], 1300 + i * 71 % 400, {delay: t}); anime(c, ['rotate(-13deg)', 'translateY(-14%) rotate(13deg)'], 110, {iterations: 20, direction: 'alternate'});
-      if (i % 2) plus(() => Son.canard(.75 + i * .06), t + 150 + i * 60);
+    const v = toile(`linear-gradient(#39c8ff,#0b6fd6)`), vague = Array.from({length: 13}, (_, i) => `Q${i * 100 + 25} ${i % 2 ? 0 : -4} ${i * 100 + 50} 30T${i * 100 + 100} 30`).join('');
+    acteur([1300, 60, `<path d="M-10 30${vague}V80H-10Z" fill="#39c8ff"/><path d="M0 30${vague}" fill="none" stroke="#fff" stroke-width="9"/>`], 6, 'top:-3.500vh;width:104vw', v).firstChild.setAttribute('preserveAspectRatio', 'none');
+    for (let i = 0; i < 9; i++) {
+      const h = 15 + i * 37 % 13, c = acteur('canard', h, `left:${4 + i * 11}vw;top:${i % 3 ? 12 + i * 31 % 70 : -h * .82}vh;transform-origin:50% 90%`, v);
+      anime(c, ['rotate(-12deg)', 'translateY(-8%) rotate(12deg)'], 260 + i * 23, {iterations: 12, direction: 'alternate', easing: 'ease-in-out'});
+      if (i % 3 === 1) plus(() => Son.canard(.8 + i * .06), 150 + i * 90);
     }
-    return 2200;
+    Son.liquide(.9); anime(v, ['translateY(125vh)', 'none'], 850, {easing: 'cubic-bezier(.3,.3,.3,1)'});
+    return [870, () => { plus(() => Son.canard(1.1), 250); anime(v, ['none', 'translateY(-3vh)', 'translateY(128vh)'].map((t, i) => ({transform: t, offset: [0, .25, 1][i]})), 850, {delay: 200, easing: 'ease-in'}); return 1050 }];
   },
 };
 let sac = [], tourR = 0;
-/* gros numéro pour un nouveau jeu, simples bandes le reste du temps */
-function rideau(st, gros) {
-  if (calme) return Son.souffle();
+/* gros numéro pour un nouveau jeu, simples bandes le reste du temps ; milieu() est appelé quand tout est caché */
+function rideau(st, gros, milieu) {
+  if (calme) { Son.souffle(); return milieu() }
   if (gros && !sac.length) sac = Object.keys(TRANSITIONS).filter(k => k !== 'bandes').sort(() => Math.random() - .5);
   const id = ++tourR, plus = (f, t) => setTimeout(() => id === tourR && f(), t); $('#rideau').textContent = '';
-  plus(() => $('#rideau').textContent = '', TRANSITIONS[gros ? sac.pop() : 'bandes'](st, plus) + 60);
+  const [t, ouvre] = TRANSITIONS[gros ? sac.pop() : 'bandes'](st, plus);
+  // on attend que tout soit vraiment fermé, même sur un PC qui rame ; au pire, 1,5 s de plus
+  const ferme = $('#rideau').getAnimations({subtree: true}).filter(a => a.effect.getComputedTiming().endTime <= t).map(a => a.finished.catch(() => {}));
+  Promise.race([Promise.all(ferme), new Promise(r => setTimeout(r, t + 1500))]).then(() => { try { milieu() } finally { plus(() => plus(() => $('#rideau').textContent = '', ouvre() + 40), 70) } });
 }
 function confettis(n = 70) {
   if (calme) return;
@@ -385,7 +411,7 @@ if (!calme) setInterval(() => {
     x.prochain = now + SIESTE[x.effet](x) + entre2(300, 2600);
   }
 }, 150);
-Son.choeur = () => chanteurs().length;
+Son.choeur = () => chanteurs().map(j => +j.querySelector('.mo').dataset.d);
 Son.chanteur = qui => {
   if (calme) return; const l = chanteurs();
   for (const i of qui) {
@@ -405,7 +431,11 @@ const plusTard = (f, t) => { const id = cle; setTimeout(() => cle === id && f(),
 /* ---------- écrans ---------- */
 const pan = t => `<div class="pan entre"><h2 class="${t.length > 60 ? 'long' : ''}">${esc(t)}</h2></div>`;
 const nom = j => `<span class="nom" style="--c:${j.couleur}">${esc(j.nom)}</span>`;
-const num = e => e.num ? `<div class="num et">${esc(e.num)}</div>` : '';
+const SANS_NOM = ['salon', 'titre', 'regles', 'roue', 'scores', 'final'];
+function nomJeu(e, jeu) {
+  const b = $('#jeu'); b.hidden = !jeu || SANS_NOM.includes(e.type);
+  if (!b.hidden) b.innerHTML = `${icone(jeu.ic)}<span>${esc(jeu.nom)}</span>${e.num ? `<i>${esc(e.num)}</i>` : ''}`;
+}
 const grand = (j, o = {}) => `<div class="entre">${monstre(j, o).replace('"mo"', '"mo g"')}</div>`;
 const avecDessin = (e, h) => e.dessin ? `<div class="avec"><canvas class="d" width="800" height="800"></canvas><div style="width:100%;display:grid;justify-items:center;gap:1em">${h}</div></div>` : h;
 function traceDessin(e) {
@@ -475,7 +505,7 @@ const E = {
   },
   titre(e) { m.innerHTML = `<div class="entre">${icone(e.ic).replace('"ic"', '"ic saute"')}</div><div class="pan entre"><h1>${esc(e.nom)}</h1></div><p>${esc(e.regle)}</p>`; Son.jingle() },
   consigne(e) {
-    m.innerHTML = num(e) + avecDessin(e, `${e.qui ? grand(e.qui, {cage: e.cage}) : e.ic ? icone(e.ic) : ''}${pan(e.titre)}<p>${esc(e.sous)}</p>`);
+    m.innerHTML = avecDessin(e, `${e.qui ? grand(e.qui, {cage: e.cage}) : e.ic ? icone(e.ic) : ''}${pan(e.titre)}<p>${esc(e.sous)}</p>`);
     traceDessin(e); son([[440, .1], [660, .2]]);
   },
   message(e, d) {
@@ -522,7 +552,7 @@ const E = {
   gage(e) { m.innerHTML = `<div class="scene"><div>${grand(e.qui, {triste: true})}${nom(e.qui)}</div><div class="sousbock entre">${esc(e.txt)}</div></div>`; Son.rate() },
   bouton(e) { m.innerHTML = `<div class="tremble">${icone('bouton')}</div><div class="pot" id="pot">20</div><div class="rang">${e.joueurs.map(j => `<div id="b${j.i}">${monstre(j)}${nom(j)}<span class="et" style="visibility:hidden">0</span></div>`).join('')}</div>` },
   ville(e) {
-    m.innerHTML = num(e) + `<div class="pan ${e.ou ? '' : 'entre'}"><div class="ville">${esc(e.nom)}</div></div>${e.ou ? `<div class="tampon" style="background:${e.ok ? '#0a7540' : '#c4001f'}">${e.ok ? 'Bosnie' : 'Pas Bosnie'}</div>${e.ok ? '' : `<div class="et" style="font-size:1.4em">${esc(e.ou)}</div>`}` : ''}`;
+    m.innerHTML = `<div class="pan ${e.ou ? '' : 'entre'}"><div class="ville">${esc(e.nom)}</div></div>${e.ou ? `<div class="tampon" style="background:${e.ok ? '#0a7540' : '#c4001f'}">${e.ok ? 'Bosnie' : 'Pas Bosnie'}</div>${e.ok ? '' : `<div class="et" style="font-size:1.4em">${esc(e.ou)}</div>`}` : ''}`;
     e.ou ? Son.tampon(e.ok) : Son.pop();
   },
   scores(e, d) {
@@ -559,14 +589,24 @@ function vivant(e, d) { // ce qui bouge pendant un écran
   }
   if (e.type === 'roue' && d.data.go && !e.lance) { e.lance = 1; if (!$('.roue').dataset.go) { $('.roue').dataset.go = 1; tourne(e.ics.map(() => ({n: 1})), e.gagnant) } }
 }
+/* un changement d'ambiance passe par le rideau : on garde le dernier état reçu et on le dessine une fois l'écran caché */
+let cache = null;
+const aRideau = e => e.type === 'regles' || e.type === 'titre' || e.type === 'final';
 function affiche(d) {
+  const e = d.ecran, garde = () => cache = {d, t: performance.now()};
+  if (cache) return garde();
+  if (cle === null || e.id === cle || (e.style === ambiance && !aRideau(e))) return peint(d);
+  garde();
+  rideau(e.style, aRideau(e), () => { const {d, t} = cache; cache = null; if (d.reste && !d.pause) d.reste = Math.max(.05, d.reste - (performance.now() - t) / 1000); peint(d) });
+}
+function peint(d) {
   const e = d.ecran;
   if (e.id !== cle) {
-    const premier = cle === null, change = e.style !== ambiance;
+    const change = e.style !== ambiance;
     cle = e.id; porteur = null; pot = 0; ambiance = e.style; document.body.dataset.t = e.type; Son.vite(e.type === 'patate' || e.type === 'course' ? 1.3 : 1);
     habille(e.style, 1280, 720); Son.style(e.style);
-    if (change) { flotte(e.style); if (!premier) { rideau(e.style, e.type === 'regles' || e.type === 'titre' || e.type === 'final'); const k = $('#deco'); k.classList.remove('change'); void k.offsetWidth; k.classList.add('change') } }
-    E[e.type]?.(e, d); ajuste(); if (e.type !== 'salon') ombre(m);
+    if (change) flotte(e.style);
+    nomJeu(e, d.jeu); E[e.type]?.(e, d); ajuste(); if (e.type !== 'salon') ombre(m);
   }
   vivant(e, d);
   const attend = d.joueurs.some(j => !j.fini && !j.dort) && e.type !== 'patate';

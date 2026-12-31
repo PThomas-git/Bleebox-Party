@@ -47,21 +47,30 @@ const Son = (() => {
     env.connect(doux).connect(sortie).connect(bus); for (const o of [x, lfo]) { o.start(t); o.stop(fin + .02) }
   }
 
-  /* petite voix ronde et juste, « dou », calée sur les accords */
-  function dou(t, f, d, v, bus = busM) {
-    const g = ac.createGain(), q = ac.createBiquadFilter(), lfo = ac.createOscillator(), dose = ac.createGain(), fin = t + d;
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .035); g.gain.setValueAtTime(v, fin - d * .5); g.gain.linearRampToValueAtTime(0, fin);
-    q.type = 'lowpass'; q.frequency.setValueAtTime(700, t); q.frequency.linearRampToValueAtTime(1500, t + .09); q.frequency.linearRampToValueAtTime(800, fin);
-    lfo.frequency.value = 5.5; dose.gain.setValueAtTime(0, t); dose.gain.linearRampToValueAtTime(f * .008, fin); lfo.connect(dose); lfo.start(t); lfo.stop(fin + .02);
-    for (const [k, w, o] of [[1, 1, 'triangle'], [2, .22, 'sine']]) { const x = ac.createOscillator(), n = ac.createGain(); x.type = o; x.frequency.setValueAtTime(f * k * .95, t); x.frequency.exponentialRampToValueAtTime(f * k, t + .06); dose.connect(x.frequency); n.gain.value = w; x.connect(n).connect(q); x.start(t); x.stop(fin + .02) }
+  /* une voix par Blee, toujours juste : o = octave, l = [onde, harmonique, dose], f = la bouche qui s'ouvre puis se ferme, q = nasalité, w = vibrato [vitesse, ampleur], a = attaque, g = volume */
+  const TIMBRES = [
+    {o: 1, l: [['triangle', 1, 1], ['sine', 2, .25]], f: [700, 1500, 800], q: 1, w: [5.5, .008], a: .035, g: 1}, // rond
+    {o: .5, l: [['sawtooth', 1, .7], ['sine', 1, .6]], f: [260, 620, 320], q: 2, w: [4, .005], a: .06, g: 1}, // gros grave
+    {o: 2, l: [['sine', 1, 1], ['sine', 2, .08]], f: [3000, 4000, 3000], q: .7, w: [6.8, .014], a: .07, g: 1}, // petite flûte
+    {o: 1, l: [['square', 1, .5]], f: [900, 1250, 1000], q: 6, w: [5, .004], a: .02, g: 1}, // du nez
+    {o: 1, l: [['sawtooth', 1, .5], ['sawtooth', 1.004, .5]], f: [300, 2100, 350], q: 4, w: [3.5, .006], a: .03, g: 1}, // ouah
+    {o: 1, l: [['sine', 1, .8], ['sine', 3, .35], ['sine', 5, .14]], f: [4000, 2500, 900], q: .7, w: [9, .01], a: .012, g: 1}, // boîte à musique
+  ];
+  function dou(t, f, d, v, i = 0, bus = busM) {
+    const T = TIMBRES[i % 6], bis = i > 5 ? 1.45 : 1, g = ac.createGain(), q = ac.createBiquadFilter(), lfo = ac.createOscillator(), dose = ac.createGain(), fin = t + d; // au-delà de six, même famille mais bouche plus petite
+    f *= T.o; v *= T.g;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + T.a); g.gain.setValueAtTime(v, fin - d * .5); g.gain.linearRampToValueAtTime(0, fin);
+    q.type = 'lowpass'; q.Q.value = T.q; q.frequency.setValueAtTime(T.f[0] * bis, t); q.frequency.linearRampToValueAtTime(T.f[1] * bis, t + .1); q.frequency.linearRampToValueAtTime(T.f[2] * bis, fin);
+    lfo.frequency.value = T.w[0] * bis; dose.gain.setValueAtTime(0, t); dose.gain.linearRampToValueAtTime(f * T.w[1], fin); lfo.connect(dose); lfo.start(t); lfo.stop(fin + .02);
+    for (const [o, k, w] of T.l) { const x = ac.createOscillator(), n = ac.createGain(); x.type = o; x.frequency.setValueAtTime(f * k * .95, t); x.frequency.exponentialRampToValueAtTime(f * k, t + .06); dose.connect(x.frequency); n.gain.value = w; x.connect(n).connect(q); x.start(t); x.stop(fin + .02) }
     q.connect(g).connect(bus);
   }
   /* les Blees chantent : un seul de temps en temps, le refrain seulement à plusieurs et en accord */
   let tour = 0;
   function chante(t, acc, c, d, ensemble) {
-    const n = API.choeur(); if (!n || (ensemble && n < 2)) return;
-    const qui = ensemble ? [...Array(n).keys()] : [tour++ % n], voix = Math.min(qui.length, 3);
-    for (let i = 0; i < voix; i++) dou(t + i * .01, hz(acc[c - i] + 12), d, .2 / Math.sqrt(voix));
+    const ids = API.choeur(), n = ids.length; if (!n || (ensemble && n < 2)) return;
+    const qui = ensemble ? [...ids.keys()] : [tour++ % n];
+    qui.forEach((k, r) => dou(t + r * .008, hz(acc[c - r % 3] + 12), d, .12 / Math.sqrt(qui.length), ids[k]));
     setTimeout(() => API.chanteur(qui), Math.max(0, (t - ac.currentTime) * 1000));
   }
 
@@ -108,9 +117,9 @@ const Son = (() => {
   const VOIX = [[330, 520], [200, 140], [620, 880], [260, 300], [440, 330], [160, 260]];
 
   const API = {
-    choeur: () => 0, chanteur() {}, // remplis par l'écran : combien de Blees sont visibles, et lesquels animer
+    choeur: () => [], chanteur() {}, dou: fx((t, i, v = .12) => dou(t, hz(16), .45, v, i)), // les deux premiers sont remplis par l'écran : numéros des Blees visibles, et lesquels animer
     /* un Blee tombe du ciel : sifflet, rebond, puis il se présente */
-    arrive: fx((t, i) => { note(1700, t, .36, {o: 'sine', v: .16, vers: 330, att: .03}); note(150, t + .36, .16, {o: 'sine', v: .5, vers: 55}); bruit(t + .36, .07, {f: 700, v: .25}); [12, 16, 19, 24].forEach((n, k) => note(hz(n + 12), t + .5 + k * .075, k === 3 ? .4 : .12, {o: 'triangle', v: .2})); dou(t + .9, hz([12, 16, 19][i % 3]), .32, .3, busS) }),
+    arrive: fx((t, i) => { note(1700, t, .36, {o: 'sine', v: .16, vers: 330, att: .03}); note(150, t + .36, .16, {o: 'sine', v: .5, vers: 55}); bruit(t + .36, .07, {f: 700, v: .25}); [12, 16, 19, 24].forEach((n, k) => note(hz(n + 12), t + .5 + k * .075, k === 3 ? .4 : .12, {o: 'triangle', v: .2})); dou(t + .9, hz([12, 16, 19][i % 3]), .32, .22, i, busS) }),
     /* souffle qui monte, puis petit sifflement */
     ronfle: fx(t => { bruit(t, 1, {f: 180, vers: 420, v: .5, q: 2, att: .75}); bruit(t + 1.2, 1, {f: 900, vers: 350, type: 'bandpass', v: .09, q: 1.5, att: .2}); note(660, t + 1.25, .9, {o: 'sine', v: .045, vers: 420, att: .2}) }),
     on, reveille, pret: () => !!ac && ac.state === 'running',

@@ -102,6 +102,7 @@ class Partie:
         self.version = 1
         self.compteur = 0
         self.joueurs = {}
+        self.jeu = None  # nom et icône du jeu en cours, affichés en coin
         self.sortis = {}  # retirés en pleine partie : ils peuvent revenir avec leurs points
         self.ecran, self.data = {}, {}
         self.fin, self.duree = None, None
@@ -359,7 +360,7 @@ class Partie:
 
     # ---------- déroulé ----------
     def titre(self, nom, regle, style, ic, mini=False):
-        self.style = style
+        self.style, self.jeu = style, {"nom": nom, "ic": ic}
         self.attente(nom)
         r = contenu.REGLES.get(nom)
         if not r:
@@ -381,7 +382,7 @@ class Partie:
         self.attente("C'est parti !")
 
     def scores(self):
-        self.style = "bistrot"
+        self.style, self.jeu = "bistrot", None
         self.attente()
         self.montre("scores", alcool=bool(self.opts.get("alcool")))
         self.dors(8)
@@ -1199,7 +1200,7 @@ class Partie:
     def salon(self):
         with cond:
             self.en_jeu, self.stop, self.pause, self.depart, self.live = False, False, False, None, None
-            self.style, self.sortis = "monstre", {}
+            self.style, self.jeu, self.sortis = "monstre", None, {}
             if self.suite:  # mode test : on enchaîne sur un autre jeu
                 self.depart, self.suite = self.suite, None
             elif self.test:
@@ -1239,7 +1240,7 @@ class Partie:
         if self.fin and not self.cache:
             d["reste"], d["duree"] = max(0, self.fin - time.time()), self.duree
         if qui == "ecran":
-            d.update(ecran=self.ecran, data=self.data, url=self.url,
+            d.update(ecran=self.ecran, jeu=self.jeu, data=self.data, url=self.url,
                      joueurs=[j.pub() for j in self.joueurs.values()],
                      jeux={k: v[0] for k, v in GRANDS.items()}, minis={k: v[0] for k, v in MINIS.items()},
                      dispo=[k for k in list(GRANDS) + list(MINIS) if self.dispo(k)], alcool=self.cartes.theme("alcool"),
