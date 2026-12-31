@@ -100,7 +100,7 @@ class Joueur:
 
     def pub(self):
         return {"i": self.i, "nom": self.nom, "couleur": self.couleur, "deco": self.deco, "score": self.score,
-                "gain": self.gain, "joue": bool(self.vue.get("bouton") or self.vue.get("type") not in ("attente", "salon", "secret")), "dort": bool(self.dort), "fini": self.fini}
+                "gain": self.gain, "joue": not self.vue.get("option") and bool(self.vue.get("bouton") or self.vue.get("type") not in ("attente", "salon", "secret")), "dort": bool(self.dort), "fini": self.fini or bool(self.vue.get("option"))}
 
     def stat(self, k, n=1):
         self.stats[k] = self.stats.get(k, 0) + n
@@ -203,6 +203,9 @@ class Partie:
                  "reflexe": (w["etapes"][-1]["t"] / 1000 if t == "reflexe" else 0) + h(.2, .7), "texte": h(3, 7), "dessin": h(5, 9)}.get(t, h(1.5, 4.5))
             j.bvue, j.bt, j.bn = w["id"], now + d / v, 0
         if now < j.bt:
+            return
+        if w.get("option") and random.random() < .8:  # vote facultatif : un Bleebot sur cinq le demande
+            j.bt = float("inf")
             return
         if t in ("patate", "bouton"):
             if self.live:
@@ -582,10 +585,39 @@ class Partie:
                 if not autres:
                     return
                 j = random.choice(autres)
-        self.montre("gage", qui=j.id(), txt=txt)
-        # il fait son gage, son téléphone a le droit de se verrouiller
-        r = self.collecte({j: self.v_choix(txt, [{"txt": "C'est fait !", "ic": "pouce"}, "Je me dégonfle, −100"])}, 150,
-                          j.nom + " a un gage. Savoure.", lambda: j.fini or j.vire, "Fais ton gage, puis touche « C'est fait ! »")
+        # pendant le gage, les autres peuvent en demander un autre : il faut plus de la moitié d'entre eux
+        pile, vus = self.p["gage_alcool" if alcool else "gage"], {txt}
+        for reste in (2, 1, 0):  # deux changements au maximum
+            votants = [x for x in self.actifs() if x is not j] if reste and len(pile.items) + len(pile.miennes) > 1 else []
+            self.montre("gage", qui=j.id(), txt=txt)
+
+            def compte():
+                la = [x for x in votants if not x.vire and (x.fini or not x.dort)]
+                return sum(x.fini for x in la), len(la) // 2 + 1
+
+            def test():
+                if votants:
+                    pour, faut = compte()
+                    if self.data != {"pour": pour, "faut": faut}:
+                        self.data = {"pour": pour, "faut": faut}
+                        self.bump()
+                    if pour >= faut:
+                        return True
+                return j.fini or j.vire
+            # il fait son gage, son téléphone a le droit de se verrouiller
+            vues = {x: self.v_choix("Trop dur pour " + j.nom + " ?", [{"txt": "Changer de gage", "ic": "roue"}], sous=txt,
+                                    option=True, faire="Regarde " + j.nom + ", ou vote pour changer") for x in votants}
+            vues[j] = self.v_choix(txt, [{"txt": "C'est fait !", "ic": "pouce"}, "Je me dégonfle, −100"])
+            r = self.collecte(vues, 150, j.nom + " a un gage. Savoure.", test, "Fais ton gage, puis touche « C'est fait ! »")
+            if j in r or j.vire or not votants or compte()[0] < compte()[1]:
+                break
+            for _ in range(8):
+                txt = self.tire("gage_alcool" if alcool else "gage", j)
+                if txt not in vus:
+                    break
+            vus.add(txt)
+            self.montre("message", txt="Trop dur, on change !", sous="", qui=j.id())
+            self.dors(2.5)
         if j.vire:
             return
         if r.get(j) == 1:

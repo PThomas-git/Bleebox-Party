@@ -34,7 +34,7 @@ Si les téléphones ne trouvent pas le PC :
 
 - **Menu** (bouton à trois barres ou touche P) : ajouter ou enlever des manches, couper les gages ou l'alcool, sauter un jeu, retirer un joueur endormi, finir tout de suite et voir le podium.
 - **Mi-temps** : dès 4 manches, le groupe vote pour raccourcir, allonger ou finir.
-- **Gages** : quand quelqu'un dit « C'est fait ! », les autres votent. Validé : +100. Raté : −50. Dégonflé : −100.
+- **Gages** : pendant un gage trop dur, les autres peuvent voter depuis leur téléphone pour en changer (plus de la moitié d'entre eux, deux fois au maximum). quand quelqu'un dit « C'est fait ! », les autres votent. Validé : +100. Raté : −50. Dégonflé : −100.
 - **Blees** : dans le salon, chacun choisit chapeau, visage et couleur sur son téléphone.
 
 ## Les cartes

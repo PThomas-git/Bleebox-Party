@@ -371,7 +371,7 @@ function affiche(d) {
     cle = k; minuteurs.forEach(t => { clearTimeout(t); clearInterval(t) }); minuteurs = [];
     m.scrollTop = 0;
     const f = $('#faire'); f.hidden = envoye || passif || !vue.faire; f.textContent = vue.faire || ''; f.className = ''; void f.offsetWidth; f.className = 'neuf';
-    if (envoye && vue.type !== 'secret') centre(vue.type === 'pret' ? 'Prêt !' : vue.type === 'choix' || vue.type === 'texte' || vue.type === 'dessin' || vue.type === 'mise' ? 'Envoyé !' : 'Fini !', 'On attend les autres');
+    if (envoye && vue.type !== 'secret') centre(vue.option ? 'Voté !' : vue.type === 'pret' ? 'Prêt !' : vue.type === 'choix' || vue.type === 'texte' || vue.type === 'dessin' || vue.type === 'mise' ? 'Envoyé !' : 'Fini !', 'On attend les autres');
     else { vues[vue.type](vue); ombre(m); if (!passif) navigator.vibrate?.(60) }
     tasse();
   }

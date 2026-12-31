@@ -660,7 +660,7 @@ const E = {
     m.innerHTML = `<div class="scene">${roue(p)}<div class="liste">${[...e.parts].sort((a, b) => b.n - a.n).map(j => `<div>${monstre(j)}<b>${esc(j.nom)}</b>${Math.round(j.n / T * 100)} %</div>`).join('')}</div></div>`;
     setTimeout(() => cle === e.id && tourne(p, e.gagnant, e.alea), 1500);
   },
-  gage(e) { m.innerHTML = `<div class="scene"><div>${grand(e.qui, {triste: true})}${nom(e.qui)}</div><div class="sousbock ${e.vote ? '' : 'entre'}">${esc(e.txt)}</div>${e.vote ? `<div class="juge entre">${icone('pouce')}${icone('pasbon')}</div>` : ''}</div>`; e.vote ? Son.tambour(.8) : Son.rate() },
+  gage(e) { m.innerHTML = `<div class="scene"><div>${grand(e.qui, {triste: true})}${nom(e.qui)}</div><div><div class="sousbock ${e.vote ? '' : 'entre'}">${esc(e.txt)}</div><div class="et" id="change" hidden></div></div>${e.vote ? `<div class="juge entre">${icone('pouce')}${icone('pasbon')}</div>` : ''}</div>`; e.vote ? Son.tambour(.8) : Son.rate() },
   bouton(e) { m.innerHTML = `<div class="tremble">${icone('bouton')}</div><div class="pot" id="pot">20</div><div class="rang">${e.joueurs.map(j => `<div id="b${j.i}">${monstre(j)}${nom(j)}<span class="et" style="visibility:hidden">0</span></div>`).join('')}</div>` },
   ville(e) {
     m.innerHTML = `<div class="pan ${e.ou ? '' : 'entre'}"><div class="ville">${esc(e.nom)}</div></div>${e.ou ? `<div class="tampon" style="background:${e.ok ? '#0a7540' : '#c4001f'}">${e.ok ? 'Bosnie' : 'Pas Bosnie'}</div>${e.ok ? '' : `<div class="et" style="font-size:1.4em">${esc(e.ou)}</div>`}` : ''}`;
@@ -727,6 +727,7 @@ function vivant(e, d) { // ce qui bouge pendant un écran
     Son.galop();
     for (const [i, n] of Object.entries(d.data.chutes || {})) if (chutes[i] !== n) { chutes[i] = n; trebuche($('#c' + i)) }
   }
+  if (e.type === 'gage' && d.data.pour) { const t = `Changer de gage : ${d.data.pour}/${d.data.faut} votes`, b = $('#change'); if (b.textContent !== t) { b.textContent = t; b.hidden = false; ajuste(); Son.pop() } }
   if (e.type === 'patate' && d.data.qui && d.data.qui.i !== porteur) { porteur = d.data.qui.i; $('#bombe').innerHTML = monstre(d.data.qui).replace('"mo"', '"mo g"') + pan(d.data.qui.nom); ajuste(); Son.voix(d.data.qui.i) }
   if (e.type === 'bouton' && d.data.pot) {
     const P = $('#pot'); P.textContent = d.data.pot; if (pot !== d.data.pot) { pot = d.data.pot; son([[200 + pot, .05]]); P.classList.remove('bat'); void P.offsetWidth; P.classList.add('bat'); Son.vite(1 + Math.min(.7, pot / 700)) }
