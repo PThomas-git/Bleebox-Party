@@ -231,7 +231,7 @@ const vues = {
     let c = null, mi = 100;
     m.innerHTML = `<h1>${esc(v.gage)}</h1><div class="opts gr">${v.options.map(o => `<button class="m" data-i="${o.i}" aria-pressed="false" style="background:${o.couleur}">${tete(o)}${esc(o.txt)}</button>`).join('')}</div>
       <div class="outils">${[50, 100, 200, 400].map(x => `<button data-m="${x}" aria-pressed="${x === 100}">${x}</button>`).join('')}</div>
-      <p id="risque" style="text-align:center;min-height:1.3em;font-size:22px"></p><button id="ok" data-env disabled>Miser</button><button id="non" data-env>Me planquer, −50</button><p class="err" role="alert"></p>`;
+      <p id="risque" style="text-align:center;min-height:1.3em;font-size:22px"></p><button id="ok" data-env disabled>Miser</button><button id="non" data-env>Me planquer, −${v.planque}</button><p class="err" role="alert"></p>`;
     const dit = () => {
       m.querySelectorAll('[data-i]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.i === c));
       m.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.m === mi));

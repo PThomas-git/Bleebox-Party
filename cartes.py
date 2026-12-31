@@ -30,7 +30,7 @@ CATS = {  # clé : (nom, dessin, aide, exemple)
     "gage_alcool": ("Gages alcool", "bouchon", "{A} = un prénom au hasard", "Trinque avec {A}."),
     "punch": ("Punchlines", "bouche", "___ = le trou, {A} = un prénom au hasard", "Le pire tatouage de {A} : ___"),
     "prefere": ("Tu préfères", "prefere", "premier choix = deuxième choix", "Perdre ton téléphone = Perdre ton permis"),
-    "bluff": ("Le Bluff", "nez", "question = vraie réponse, ___ = le trou", "Mon premier boulot, c'était ___ = clown"),
+    "bluff": ("Le Bluff", "nez", "{A} = le joueur qui dit la vérité, ___ = le trou", "Le pire achat de {A} : ___"),
     "dessin": ("Dessin pourri", "crayon", "{A} = un prénom au hasard", "{A} en boîte de nuit"),
     "imposteur": ("L'Imposteur", "loupe", "thème = mot, mot, mot", "Au petit-déj = Croissant, Café, Pizza froide"),
     "charge": ("Le Tribunal", "marteau", "La phrase commence par « Karim est accusé·e… »", "d'avoir fini les chips"),
@@ -41,8 +41,8 @@ THEMES = {  # clé : (nom, dessin, mots qui classent une carte du jeu dans ce th
     "sexe": ("Sexe", "bouche", r"sex|couch|nude|orgasm|jou(ir|ie|iss)|porno|pénis|clitoris|accouch|film x|onlyfans|plan (cul|à trois)|partouz|érecti|"
              r"capote|lubrifi|strip|masturb|crush|tinder|fétiche|conquête|partenaires|coquin|simule|l'amour|(?<!pèterait )au lit|en plein acte|orgie|naturiste|"
              r"nécrophil|téton|érotique|gynéco|fais une danse sexy|rencard|embrass|mate sous|position préférée|sensuel|coup de l'année"),
-    "alcool": ("Alcool", "bouchon", r"gorgée|\bboi[ts]\b|\bbu de|bière|alcool|trinqu|bourré|barman|tournée|gueule de bois|champagne|tequila|vomi|gnôle"),
-    "crade": ("Crade", "nez", r"vomi|pipi|merde|crotte|pèter|pété|pèterait|roter|slip|lécher|intestin|brosse à dents|kebab|chaussettes|\baisselle|chier|hémorroïde|\bpet\b|caleçon"),
+    "alcool": ("Alcool", "bouchon", r"gorgée|\bboi[ts]\b|\bbu de|bière|alcool|trinqu|bourré|\bcuite|barman|tournée|gueule de bois|champagne|tequila|vomi|gnôle"),
+    "crade": ("Crade", "nez", r"vomi|pipi|merde|crotte|pèter|pété|pèterait|roter|slip|lécher|intestin|brosse à dents|kebab|chaussettes|\baisselle|chier|dégueulasse|hémorroïde|\bpet\b|caleçon"),
     "bosnie": ("Bosnie", "bosnie", r"bosnie|balkans|slobodan|mostar"),
     "etudes": ("Études", "lettre", r"étudiant|\bfac\b|\bprof\b(?! de sport)|master|licence|partiel|crous|diplôme|examen|stage"),
     "ex": ("Ex et couples", "lettre", r"\bex\b|célibataire|rupture|larguer|ghost|mariage|marierait|rencard|stalk"),
@@ -66,7 +66,7 @@ def carte(k, ligne):
     ligne = " ".join(ligne.split())
     if len(ligne) > (400 if k == "imposteur" else 180):
         raise ValueError("trop long")
-    if k in ("prefere", "bluff", "imposteur", "ville"):
+    if k in ("prefere", "imposteur", "ville"):
         a, _, b = (x.strip() for x in ligne.rpartition("="))
         if not a or not b:
             raise ValueError("il manque le « = »" if "=" not in ligne else "il manque un côté du « = »")
@@ -79,6 +79,8 @@ def carte(k, ligne):
             oui = norm(b).startswith("bosnie") or norm(b) == "oui"
             return a, oui, "Bosnie-Herzégovine" if oui else b
         return a, b
+    if k == "bluff" and ("{A}" not in ligne or "=" in ligne):
+        raise ValueError("il manque {A}" if "{A}" not in ligne else "enlève le « = » et la réponse")
     if k in DEBUTS:
         ligne = re.sub(DEBUTS[k], "", ligne, flags=re.I)
     if not ligne:
@@ -102,7 +104,7 @@ def _base():
     c = contenu
     egal = lambda l: ["%s = %s" % (a, b) for a, b in l]
     b = {"qui": c.QUI, "jamais": c.JAMAIS, "gage": c.GAGES, "gage_alcool": c.GAGES_ALCOOL, "punch": c.PUNCHLINES,
-         "prefere": egal(c.PREFERES), "bluff": egal(c.BLUFF), "dessin": c.DESSINS,
+         "prefere": egal(c.PREFERES), "bluff": c.BLUFF, "dessin": c.DESSINS,
          "imposteur": egal((t, ", ".join(m)) for t, m in c.IMPOSTEUR.items()), "charge": c.CHARGES, "aveu": c.AVEUX,
          "ville": ["%s = %s" % (v[0], v[2]) for v in c.VILLES]}
     return {k: [(l, themes_de(k, l)) for l in (x.replace("{ANNEE}", ANNEE) for x in b[k])] for k in CATS}

@@ -142,6 +142,7 @@ canvas.d{width:calc(36*var(--u));height:calc(36*var(--u));background:#fff;border
 .rev{animation:pop .35s backwards}
 @keyframes pop{from{opacity:0;transform:translateY(20px) scale(.9)}}
 .carte small{display:block;font-size:.72em}
+.carte .drole{display:flex;width:fit-content;align-items:center;justify-content:center;gap:.3em;background:#ff4fa3;color:#16102b;text-shadow:none;border-radius:.5em;margin-top:.3em;padding:.05em .5em}.drole .ic{width:1.5em;height:1.5em}
 .vrai{background:#ffd21f;color:#16102b}
 .rang{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:calc(2.5*var(--u))}
 .rang>div{display:grid;justify-items:center;gap:calc(.8*var(--u))}
@@ -626,7 +627,7 @@ const E = {
   options(e) { m.innerHTML = pan(e.titre) + avecDessin(e, `<div class="grille">${e.options.map(o => `<div class="carte">${esc(o)}</div>`).join('')}</div>`); traceDessin(e); son([[523, .1], [440, .1], [523, .2]]) },
   reveal(e) {
     m.innerHTML = pan(e.titre) + avecDessin(e, `<div class="grille">${e.lignes.map((l, k) => `<div class="carte rev ${l.vrai ? 'vrai' : ''}" style="animation-delay:${k * 1.2 + .3}s">${esc(l.txt)}
-      <small>${l.vrai ? (l.label || 'LA VRAIE') + (l.label ? ' · ' + esc(l.de) : '') : esc(l.de)}${votes(l)}</small></div>`).join('')}</div>`);
+      <small>${l.vrai ? (l.label || 'LA VRAIE') + (l.label ? ' · ' + esc(l.de) : '') : esc(l.de)}${votes(l)}${l.rire ? `<span class="drole">${icone('bouche')}Le plus drôle : +200</span>` : ''}</small></div>`).join('')}</div>`);
     traceDessin(e);
     e.lignes.forEach((l, k) => setTimeout(() => { if (cle === e.id) l.vrai ? (Son.tada(), confettis(30)) : Son.bof() }, k * 1200 + 300));
   },

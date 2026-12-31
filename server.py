@@ -28,6 +28,7 @@ COULEURS = ["#ff4fa3", "#ff8a1f", "#9b70ff", "#ffe03a", "#2ee07a", "#ff5147",
 MAX_JOUEURS = len(COULEURS)
 DODO = 10  # secondes sans nouvelles d'un téléphone avant que son Blee s'endorme
 PATIENCE = 30  # secondes pendant lesquelles une question attend un joueur endormi
+PLANQUE = 200  # Enchères de la honte : le prix pour ne pas miser
 CATS_TEL = {k: {"nom": v[0], "ic": v[1], "aide": v[2], "ex": v[3]} for k, v in cartes.CATS.items()}
 
 cond = threading.Condition()
@@ -157,10 +158,10 @@ class Partie:
             return False
         return jeu not in besoin or not self.vide(besoin[jeu])
 
-    def tire(self, k, sauf=None):
-        """Tire une carte et remplace {A} par un prénom."""
+    def tire(self, k, sauf=None, sur=None):
+        """Tire une carte et remplace {A} par un prénom, celui de « sur » s'il est donné."""
         noms = [j.nom for j in self.actifs() if j is not sauf]
-        nom = random.choice(noms) if noms else "quelqu'un"
+        nom = sur.nom if sur else random.choice(noms) if noms else "quelqu'un"
         c = self.p[k].tire()
         if isinstance(c, str):
             return c.replace("{A}", nom)
@@ -669,8 +670,9 @@ class Partie:
             self.boucle(3600, lambda: False)
 
     # ---------- moteur commun du bluff ----------
-    def tour_bluff(self, titre, vrai, faux, votants, bloque_auteur=True, **ecran):
-        """faux : {joueur: texte}. Renvoie les joueurs qui ont trouvé la vraie réponse."""
+    def tour_bluff(self, titre, vrai, faux, votants, sujet=None, **ecran):
+        """faux : {joueur: texte}. Renvoie les joueurs qui ont trouvé la vraie réponse.
+        sujet : celui dont on parle. Il connaît la vérité, alors il choisit le mensonge le plus drôle."""
         opts = [{"txt": vrai, "auteurs": [], "vrai": True}]
         for j, t in faux.items():
             deja = next((o for o in opts if norm(o["txt"]) == norm(t)), None)
@@ -681,10 +683,15 @@ class Partie:
         random.shuffle(opts)
         textes = [o["txt"] for o in opts]
         self.montre("options", titre=titre, options=textes, **ecran)
-        r = self.collecte({j: self.v_choix(titre, textes,
-                                           [k for k, o in enumerate(opts) if j in o["auteurs"]],
-                                           dessin=ecran.get("dessin"))
-                           for j in votants}, 35, faire="Trouve le vrai titre" if ecran.get("dessin") else "Trouve la vraie réponse")
+        vues = {}
+        if sujet and faux:
+            vues[sujet] = self.v_choix("Le mensonge le plus drôle ?", textes, [k for k, o in enumerate(opts) if o["vrai"]],
+                                       faire="Choisis celui qui te fait le plus rire")
+        vues.update({j: self.v_choix(titre, textes,
+                                     [k for k, o in enumerate(opts) if j in o["auteurs"]], dessin=ecran.get("dessin"))
+                     for j in votants})
+        r = self.collecte(vues, 35, faire="Trouve le vrai titre" if ecran.get("dessin") else "Trouve la vraie réponse")
+        prefere = r.pop(sujet, None)
         lignes, trouve = [], []
         for k, o in enumerate(opts):
             v = [j for j, a in r.items() if a == k]
@@ -692,13 +699,19 @@ class Partie:
                 trouve = v
                 for j in v:
                     self.points(j, 200)
+                for a in o["auteurs"]:  # il a écrit la vérité sans la connaître
+                    self.points(a, 200)
             else:
+                if sujet:  # personne ne croit sa vérité : c'est pour lui
+                    self.points(sujet, 50 * len(v))
                 for j in v:
                     j.stat("pigeon")
                 for a in o["auteurs"]:
                     self.points(a, 100 * len(v))
                     a.stat("piege", len(v))
-            lignes.append({"txt": o["txt"], "de": " + ".join(a.nom for a in o["auteurs"]),
+                    if k == prefere:
+                        self.points(a, 200)
+            lignes.append({"txt": o["txt"], "de": " + ".join(a.nom for a in o["auteurs"]), "rire": k == prefere,
                            "votes": [j.nom for j in v], "vrai": o["vrai"]})
         lignes.sort(key=lambda x: (x["vrai"], len(x["votes"])))
         self.montre("reveal", titre=titre, lignes=lignes, **ecran)
@@ -707,14 +720,29 @@ class Partie:
 
     # ---------- grosses manches ----------
     def j_bluff(self):
-        self.titre("Le Bluff", "Invente un mensonge. Trouve la vérité.", "monstre", "nez")
+        self.titre("Le Bluff", "Une vérité sur quelqu'un, et vos pires mensonges.", "monstre", "nez")
+        deja = []
         for n in range(3):
             self.attends_monde()
-            q, vrai = self.tire("bluff")
             js = self.actifs()
+            la = [j for j in js if not j.dort] or js
+            sujet = random.choice([j for j in la if j not in deja] or la)
+            deja.append(sujet)
+            q = self.tire("bluff", sur=sujet)
             self.montre("consigne", titre=q, sous="", num="%d/3" % (n + 1))
-            faux = self.collecte({j: self.v_texte(q, 50, "Ton mensonge…", vrai) for j in js}, 70, faire="Invente une fausse réponse crédible")
-            self.tour_bluff(q, vrai, faux, js)
+            vues = {j: self.v_texte(q, 60, "Ton mensonge…", faire="Mens sur " + sujet.nom + " : fais rire, ou fais-toi croire") for j in js}
+            vues[sujet] = self.v_texte(q, 60, "La vérité…", faire="C'est toi ! Dis la vérité")
+            faux = self.collecte(vues, 70, faire=sujet.nom + " dit la vérité, les autres mentent")
+            vrai = faux.pop(sujet, None)
+            if not vrai:
+                parti = sujet.dort or sujet.vire  # déconnecté : ce n'est pas de sa faute
+                if not parti:
+                    self.points(sujet, -100)
+                self.montre("message", txt=sujet.nom + (" s'est endormi·e" if parti else " refuse d'avouer : −100"), sous="", qui=sujet.id(), triste=True)
+                self.dors(4)
+                continue
+            autres = [j for j in js if j is not sujet]
+            self.tour_bluff(q, vrai, faux, autres, sujet)
 
     def j_dessin(self):
         self.titre("Dessin pourri", "Dessine, puis invente de faux titres.", "cahier", "crayon")
@@ -993,7 +1021,7 @@ class Partie:
             self.attends_monde()
             js = self.actifs()
             gage = self.tire("gage_alcool" if self.opts.get("alcool") else "gage")
-            self.montre("consigne", titre=gage, sous="Chaque 50 misés : 2 tickets pour ta cible, 1 pour toi.", ic="jetons", num="%d/2" % (n + 1))
+            self.montre("consigne", titre=gage, sous="Chaque 50 misés : 2 tickets pour ta cible, 1 pour toi. Se planquer : −%d." % PLANQUE, ic="jetons", num="%d/2" % (n + 1))
 
             def check(a, moi):
                 if a.get("c") is None:
@@ -1002,7 +1030,7 @@ class Partie:
                 if c is None or c is moi or int(a["m"]) not in (50, 100, 200, 400):
                     raise ValueError("Choisis une cible et une mise.")
                 return c, int(a["m"])
-            r = self.collecte({j: ({"type": "mise", "gage": gage, "options": [x.id() for x in js if x is not j]},
+            r = self.collecte({j: ({"type": "mise", "gage": gage, "planque": PLANQUE, "options": [x.id() for x in js if x is not j]},
                                    lambda a, j=j: check(a, j)) for j in js}, 45, faire="Mise pour refiler ce gage")
             tickets = {j: 0 for j in js}
             for j, (c, m) in r.items():
@@ -1021,7 +1049,7 @@ class Partie:
                 if j.dort and j not in r and j is not v:
                     lignes.append(dict(j.id(), g=0, val="dodo"))
                     continue
-                gain = -50 if not c else -2 * m if j is v else m if c is v else -m
+                gain = -PLANQUE if not c else -2 * m if j is v else m if c is v else -m
                 self.points(j, gain)
                 lignes.append(dict(j.id(), g=gain, val=("s'est planqué·e" if not c else "%d sur %s" % (m, c.nom)) + " : " + ("+" if gain > 0 else "−") + str(abs(gain))))
             self.montre("classement", titre=v.nom + " prend le gage", lignes=sorted(lignes, key=lambda x: -x["g"]))
