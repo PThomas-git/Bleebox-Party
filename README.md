@@ -4,18 +4,26 @@
 
 Un jeu de soirée façon Jackbox, en français, pour adultes. Un PC affiche le jeu, chacun joue sur son téléphone en scannant le QR code. De 3 à 10 joueurs, sur le même Wi-Fi.
 
-## Installer (Linux)
+## Installer
 
-Il faut `git` et `python3` (3.8 ou plus), rien d'autre.
+Il faut `git` et Python 3.8 ou plus, rien d'autre. C'est pareil sous Windows et Linux :
 
-```bash
+```
 git clone https://github.com/PThomas-git/Bleebox-Party.git
-bash Bleebox-Party/lancer.sh
 ```
 
-Relance `lancer.sh` à chaque soirée : il récupère la dernière version tout seul. Sous Windows, double-clique sur `lancer.bat`.
+Ensuite, à chaque soirée :
 
-Si les téléphones ne trouvent pas le PC : `sudo ufw allow 8000/tcp`, ou `bash lancer.sh --ip ADRESSE` si l'adresse du QR code est fausse.
+- **Windows** : double-clique sur `lancer.bat`. La première fois, accepte l'autorisation réseau que Windows demande.
+- **Linux** : `bash Bleebox-Party/lancer.sh`
+
+Le lanceur récupère la dernière version tout seul, puis ouvre l'écran du jeu. Sans internet, il lance la version déjà là.
+
+Si les téléphones ne trouvent pas le PC :
+
+- mauvaise adresse sous le QR code : ajoute `--ip ADRESSE` au lancement ;
+- Linux : `sudo ufw allow 8000/tcp` ;
+- Windows : autorise Python pour les réseaux privés et publics dans « Autoriser une application via le Pare-feu Windows ».
 
 ## Les jeux
 
@@ -24,7 +32,7 @@ Si les téléphones ne trouvent pas le PC : `sudo ufw allow 8000/tcp`, ou `bash 
 
 ## Les cartes
 
-Le bouton **Cartes** permet de couper un thème, d'éteindre une carte, et de créer, importer ou exporter des packs. Un pack est un fichier texte :
+Le bouton **Cartes** ouvre les profils. « Par défaut », c'est le jeu tel quel. Un profil à toi garde tes cartes et tout ce que tu as coupé : thèmes, jeux, cartes une par une. Il s'exporte et s'importe en un fichier texte :
 
 ```
 [Gages]
@@ -35,9 +43,15 @@ Perdre ton téléphone = Perdre ton permis
 
 [Punchlines]
 Le pire tatouage de {A} : ___
+
+[Sans : thèmes]
+Alcool
+
+[Sans : Qui de nous]
+serait le pire parent ?
 ```
 
-`{A}` devient le prénom d'un joueur au hasard. Tes packs vivent dans `cartes/`, un dossier que les mises à jour ne touchent jamais.
+`{A}` devient le prénom d'un joueur au hasard. Les cartes envoyées depuis les téléphones s'ajoutent à tous les profils. Tes profils vivent dans `cartes/`, un dossier que les mises à jour ne touchent jamais.
 
 ## Mode test
 

@@ -112,7 +112,7 @@ class Partie:
                 self.p[k].charge(base, miennes)
 
     def garde(self, lignes):
-        off = set(self.cartes.r["themes_off"])
+        off = self.cartes.themes_off()
         return [l for l in lignes if not off & set(cartes.themes_de("", l))] or ["ronfle comme un tracteur"]
 
     def vide(self, k):
@@ -1159,7 +1159,7 @@ class Partie:
                      joueurs=[j.pub() for j in self.joueurs.values()],
                      jeux={k: v[0] for k, v in GRANDS.items()}, minis={k: v[0] for k, v in MINIS.items()},
                      dispo=[k for k in list(GRANDS) + list(MINIS) if self.dispo(k)], alcool=self.cartes.theme("alcool"),
-                     annee=cartes.ANNEE, test=self.test)
+                     annee=cartes.ANNEE, test=self.test, profil=self.cartes.r["profil"] or cartes.DEFAUT)
         else:
             j = self.joueurs[qui]
             d.update(vue=j.vue, fini=j.fini, moi=j.pub())
@@ -1334,9 +1334,9 @@ class Requete(BaseHTTPRequestHandler):
     def export(self, nom):
         self.local()
         with cond:
-            if nom not in G.cartes.packs:
+            if nom not in G.cartes.profils:
                 raise ValueError("Pack introuvable.")
-            corps = cartes.en_texte(nom, G.cartes.packs[nom]).encode()
+            corps = cartes.en_texte(nom, G.cartes.profils[nom]).encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/plain; charset=utf-8")
         self.send_header("Content-Length", str(len(corps)))
@@ -1429,11 +1429,18 @@ if __name__ == "__main__":
     ThreadingHTTPServer.daemon_threads = True
     ThreadingHTTPServer.handle_error = lambda *a: None  # téléphones qui coupent la connexion
     ThreadingHTTPServer.request_queue_size = 64
-    srv = ThreadingHTTPServer(("0.0.0.0", args.port), Requete)
+    # sous Windows, cette option laisserait deux jeux s'ouvrir sur le même port
+    ThreadingHTTPServer.allow_reuse_address = os.name != "nt"
+    try:
+        srv = ThreadingHTTPServer(("0.0.0.0", args.port), Requete)
+    except OSError:
+        raise SystemExit("Le port %d est déjà pris : Bleebox tourne peut-être déjà. Sinon, ajoute --port %d." % (args.port, args.port + 1))
     threading.Thread(target=G.tourne, daemon=True).start()
     threading.Thread(target=G.robots, daemon=True).start()
     print("Écran de jeu :  http://localhost:%d/ecran" % args.port)
     print("Téléphones   :  " + G.url)
+    if os.name == "nt":
+        print("Si Windows demande une autorisation réseau, accepte, sinon les téléphones ne passent pas.")
     print("Ctrl+C pour quitter.", flush=True)
     try:
         srv.serve_forever()

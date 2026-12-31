@@ -18,7 +18,8 @@ import contenu
 ICI = os.path.dirname(os.path.abspath(__file__))
 DOSSIER = os.path.join(ICI, "cartes")
 REGLAGES = os.path.join(DOSSIER, "reglages.json")
-JOUEURS = "Cartes des joueurs"  # pack rempli depuis les téléphones
+JOUEURS = "Cartes des joueurs"  # rempli depuis les téléphones, s'ajoute à tous les profils
+DEFAUT = "Par défaut"
 ANNEE = str(time.localtime().tm_year + (time.localtime().tm_mon >= 7))
 SOUS = "Party"  # sous-nom affiché sous le logo Bleebox
 
@@ -39,7 +40,7 @@ CATS = {  # clé : (nom, dessin, aide, exemple)
 THEMES = {  # clé : (nom, dessin, mots qui classent une carte du jeu dans ce thème)
     "sexe": ("Sexe", "bouche", r"sex|couch|nude|orgasm|jou(ir|ie|iss)|porno|pénis|clitoris|accouch|film x|onlyfans|plan (cul|à trois)|partouz|érecti|"
              r"capote|lubrifi|strip|masturb|crush|tinder|fétiche|conquête|partenaires|coquin|simule|l'amour|au lit|en plein acte|orgie|naturiste|"
-             r"nécrophil|téton|érotique|gynéco|slobodan|fais une danse sexy|rencard|embrass|mate sous|position préférée|sensuel|coup de l'année"),
+             r"nécrophil|téton|érotique|gynéco|fais une danse sexy|rencard|embrass|mate sous|position préférée|sensuel|coup de l'année"),
     "alcool": ("Alcool", "bouchon", r"gorgée|\bboi[ts]\b|\bbu de|bière|alcool|trinqu|bourré|barman|tournée|gueule de bois|champagne|tequila|vomi|gnôle"),
     "crade": ("Crade", "nez", r"vomi|pipi|merde|crotte|pèter|pété|pèterait|roter|slip|lécher|intestin|brosse à dents|kebab|chaussettes|aisselle"),
     "bosnie": ("Bosnie", "bosnie", r"bosnie|balkans|slobodan|mostar"),
@@ -110,27 +111,62 @@ def _base():
 BASE = _base()
 
 
+def vide():
+    """Un profil neuf : aucune carte perso, toutes les cartes du jeu allumées."""
+    return {"txt": {c: "" for c in CATS}, "themes_off": [], "base_off": [], "off": {}}
+
+
+def copie(p):
+    return {"txt": dict(p["txt"]), "themes_off": list(p["themes_off"]), "base_off": list(p["base_off"]),
+            "off": {k: list(l) for k, l in p["off"].items()}}
+
+
 def analyse(txt):
-    """Texte d'un pack -> ({clé: texte}, [catégories « seulement »])."""
-    d, k, seuls = {c: [] for c in CATS}, None, []
+    """Texte d'un profil -> cartes perso et tout ce qui y est coupé."""
+    p, k, sans = vide(), None, False
+    d = {c: [] for c in CATS}
     titres = {norm(v[0]): c for c, v in CATS.items()}
+    themes = {norm(v[0]): t for t, v in THEMES.items()}
     for l in txt.lstrip("\ufeff").splitlines():
         t = re.match(TITRE, l, re.I)
-        if t and norm(t.group(1)) in titres:
-            k = titres[norm(t.group(1))]
-            if t.group(2):
-                seuls.append(k)
+        if t:
+            nom, deux, reste = t.group(1).partition(":")
+            sans = norm(nom) == "sans"
+            if sans and norm(reste) in ("themes", "jeux"):
+                k = norm(reste)
+            elif sans or not deux:
+                k = titres.get(norm(reste if sans else nom))
+                if k and t.group(2):
+                    p["base_off"].append(k)
         elif k and not l.lstrip().startswith("#"):
-            d[k].append(l)
-    return {c: "\n".join(x).strip("\n") for c, x in d.items()}, seuls
+            x = " ".join(l.split())
+            if not sans:
+                d[k].append(l)
+            elif k == "themes":
+                if norm(x) in themes:
+                    p["themes_off"].append(themes[norm(x)])
+            elif k == "jeux":
+                if norm(x) in titres:
+                    p["base_off"].append(titres[norm(x)])
+            elif x:
+                p["off"].setdefault(k, []).append(x)
+    p["txt"] = {c: "\n".join(x).strip("\n") for c, x in d.items()}
+    return p
 
 
-def en_texte(nom, d):
-    t = ["# %s : une carte par ligne" % nom]
+def en_texte(nom, p):
+    t = ["# %s : une carte par ligne. Les parties [Sans : …] sont ce que ce profil coupe." % nom]
     for c, v in CATS.items():
-        ls = [l for l in d[c].splitlines() if l.strip() and not re.match(TITRE, l, re.I)]
+        ls = [l for l in p["txt"][c].splitlines() if l.strip() and not re.match(TITRE, l, re.I)]
         if ls:
             t += ["", "[%s]" % v[0]] + ls
+    if p["themes_off"]:
+        t += ["", "[Sans : thèmes]"] + [THEMES[x][0] for x in p["themes_off"]]
+    if p["base_off"]:
+        t += ["", "[Sans : jeux]"] + [CATS[x][0] for x in p["base_off"]]
+    for c, v in CATS.items():
+        if p["off"].get(c):
+            t += ["", "[Sans : %s]" % v[0]] + p["off"][c]
     return "\n".join(t) + "\n"
 
 
@@ -138,32 +174,41 @@ def ecrit(chemin, txt):
     os.makedirs(os.path.dirname(chemin), exist_ok=True)
     with open(chemin + ".tmp", "w", encoding="utf-8") as f:
         f.write(txt)
-    os.replace(chemin + ".tmp", chemin)
+    for essai in range(5):
+        try:
+            return os.replace(chemin + ".tmp", chemin)
+        except PermissionError:  # Windows : un antivirus lit parfois le fichier au même moment
+            if essai == 4:
+                raise
+            time.sleep(.05)
 
 
-def nom_propre(s, defaut="Pack"):
-    return nettoie(re.sub(r"[^\w '’!-]", " ", str(s)), 30).strip() or defaut
+def nom_propre(s, defaut="Mon profil"):
+    n = nettoie(re.sub(r"[^\w '’!-]", " ", str(s)), 30).strip() or defaut
+    return n + " !" if re.match(r"(con|prn|aux|nul|com\d|lpt\d)$", n, re.I) else n  # noms interdits sous Windows
 
 
 class Cartes:
+    """Un profil est actif à la fois. "" est « Par défaut » : le jeu tel quel, jamais modifié."""
+
     def __init__(self):
-        self.r = {"sous": SOUS, "packs_off": [], "themes_off": [], "off": {}, "base_off": []}
-        self.packs = {}
+        self.r = {"sous": SOUS, "profil": "", "joueurs_off": False, "joueurs_sans": {}}
+        self.profils = {}
+        self.des_joueurs = vide()
+        neuf = not os.path.isdir(DOSSIER)
         self.relit()
         ancien = os.path.join(ICI, "perso.txt")  # première version : un seul fichier
-        if not os.path.isdir(DOSSIER):
-            d, seuls = {c: "" for c in CATS}, []
-            if os.path.exists(ancien):
-                with open(ancien, encoding="utf-8-sig", errors="replace") as f:
-                    d, seuls = analyse(f.read())
-            self.r["base_off"] = seuls
+        if neuf and os.path.exists(ancien):
+            with open(ancien, encoding="utf-8-sig", errors="replace") as f:
+                p = analyse(f.read())
             try:
-                self.sauve("Mes cartes", d)
+                self.sauve("Mes cartes", p)
                 self.sauve_reglages()
             except OSError:
-                self.packs["Mes cartes"] = d
+                self.profils["Mes cartes"] = p
 
     def relit(self):
+        lu = {}
         try:
             with open(REGLAGES, encoding="utf-8") as f:
                 lu = json.load(f)
@@ -174,21 +219,52 @@ class Cartes:
             noms = sorted(f[:-4] for f in os.listdir(DOSSIER) if f.endswith(".txt"))
         except OSError:
             return
-        self.packs = {}
+        self.profils = {}
         for n in noms:
             with open(self.chemin(n), encoding="utf-8-sig", errors="replace") as f:
-                self.packs[n] = analyse(f.read())[0]
+                p = analyse(f.read())
+            if n == JOUEURS:
+                self.des_joueurs = p
+            else:
+                self.profils[n] = p
+        if isinstance(lu, dict) and "packs_off" in lu:
+            self.migre(lu)
+        if self.r["profil"] not in self.profils:
+            self.r["profil"] = ""
+
+    def migre(self, lu):
+        """Avant les profils, ce qui était coupé l'était pour tout le monde."""
+        coupe = [t for t in lu.get("themes_off", []) if t in THEMES], [k for k in lu.get("base_off", []) if k in CATS], \
+            {k: l for k, l in lu.get("off", {}).items() if k in CATS and l}
+        try:
+            if any(coupe):
+                noms = list(self.profils) or ["Mes cartes"]
+                for n in noms:
+                    p = copie(self.profils.get(n) or vide())
+                    p["themes_off"], p["base_off"], p["off"] = coupe
+                    self.sauve(n, copie(p))
+                self.r["profil"] = "Mes cartes" if "Mes cartes" in noms else noms[0]
+            self.r["joueurs_off"] = JOUEURS in lu.get("packs_off", [])
+            self.sauve_reglages()
+        except OSError:
+            pass
 
     @staticmethod
     def chemin(nom):
         return os.path.join(DOSSIER, nom + ".txt")
 
-    def sauve(self, nom, d):
-        ecrit(self.chemin(nom), en_texte(nom, d))
-        self.packs[nom] = d
+    def sauve(self, nom, p):
+        ecrit(self.chemin(nom), en_texte(nom, p))
+        if nom == JOUEURS:
+            self.des_joueurs = p
+        else:
+            self.profils[nom] = p
 
     def sauve_reglages(self):
         ecrit(REGLAGES, json.dumps(self.r, ensure_ascii=False, indent=1))
+
+    def actif(self):
+        return self.profils.get(self.r["profil"]) or vide()
 
     def lignes(self, k, txt):
         """[(ligne, carte ou None, erreur)]"""
@@ -204,31 +280,36 @@ class Cartes:
         return out
 
     def jouables(self, k):
-        """(cartes du jeu, cartes des packs) encore allumées."""
-        off, toff = set(self.r["off"].get(k, [])), set(self.r["themes_off"])
-        base = [] if k in self.r["base_off"] else [carte(k, l) for l, t in BASE[k] if l not in off and not toff & set(t)]
+        """(cartes du jeu, cartes perso et cartes des joueurs) encore allumées."""
+        p = self.actif()
+        off, toff = set(p["off"].get(k, [])), set(p["themes_off"])
+        base = [] if k in p["base_off"] else [carte(k, l) for l, t in BASE[k] if l not in off and not toff & set(t)]
+        lots = [(p, off)]
+        if not self.r["joueurs_off"]:
+            lots.append((self.des_joueurs, set(self.r["joueurs_sans"].get(k, []))))
         miennes = []
-        for n, d in self.packs.items():
-            if n not in self.r["packs_off"]:
-                miennes += [c for l, c, _ in self.lignes(k, d[k]) if c and l not in off and c not in miennes]
+        for q, sans in lots:
+            miennes += [c for l, c, _ in self.lignes(k, q["txt"][k]) if c and l not in sans and c not in miennes]
         return base, miennes
 
+    def themes_off(self):
+        return set(self.actif()["themes_off"])
+
     def theme(self, t):
-        return t not in self.r["themes_off"]
+        return t not in self.themes_off()
 
     def etat(self):
+        p, vues = self.actif(), lambda q: {k: [{"l": l, "e": e} for l, _, e in self.lignes(k, q["txt"][k])] for k in CATS}
         return {
-            "sous": self.r["sous"], "joueurs": JOUEURS,
+            "sous": self.r["sous"], "profil": self.r["profil"], "profils": list(self.profils),
             "cats": {k: {"nom": v[0], "ic": v[1], "aide": v[2], "ex": v[3], "n": sum(map(len, self.jouables(k))),
                          "base": [{"l": l, "t": t} for l, t in BASE[k]]} for k, v in CATS.items()},
-            "themes": {k: {"nom": v[0], "ic": v[1], "off": not self.theme(k)} for k, v in THEMES.items()},
-            "packs": {n: {"off": n in self.r["packs_off"], "txt": d,
-                          "lignes": {k: [{"l": l, "e": e} for l, _, e in self.lignes(k, d[k])] for k in CATS}}
-                      for n, d in self.packs.items()},
-            "off": self.r["off"], "base_off": self.r["base_off"]}
+            "themes": {k: {"nom": v[0], "ic": v[1], "off": k in p["themes_off"]} for k, v in THEMES.items()},
+            "txt": p["txt"], "lignes": vues(p), "off": p["off"], "base_off": p["base_off"],
+            "joueurs": {"off": self.r["joueurs_off"], "lignes": vues(self.des_joueurs), "sans": self.r["joueurs_sans"]}}
 
     def libre(self, nom):
-        n, i, pris = nom, 2, {p.lower() for p in self.packs}
+        n, i, pris = nom, 2, {p.lower() for p in list(self.profils) + [DEFAUT, JOUEURS]}
         while n.lower() in pris:
             n, i = "%s %d" % (nom, i), i + 1
         return n
@@ -237,57 +318,74 @@ class Cartes:
         """Carte envoyée depuis un téléphone."""
         txt = " ".join(str(txt).split())
         c = carte(k, txt)
-        d = dict(self.packs.get(JOUEURS) or {x: "" for x in CATS})
-        ls = [l for l in d[k].splitlines() if l.strip()]
+        p = copie(self.des_joueurs)
+        ls = [l for l in p["txt"][k].splitlines() if l.strip()]
         if len(ls) >= 200:
             raise ValueError("Il y a déjà assez de cartes ici.")
         if re.match(TITRE, txt, re.I) or txt.startswith("#"):
             raise ValueError("Commence par une lettre.")
         if txt not in ls:
-            d[k] = "\n".join(ls + [txt])
-            self.sauve(JOUEURS, d)
+            p["txt"][k] = "\n".join(ls + [txt])
+            self.sauve(JOUEURS, p)
         return c
 
     def action(self, d):
         a, r = d["a"], self.r
         bascule = lambda l, x, off: [y for y in l if y != x] + ([x] if off else [])
-        if a == "ecrit":
-            n, k, txt = d["pack"], d["k"], str(d["txt"])
-            p = dict(self.packs[n])
-            # ce qu'un téléphone a ajouté entre-temps n'est pas perdu
-            avant = set(str(d.get("avant", p[k])).splitlines())
-            plus = [l for l in p[k].splitlines() if l.strip() and l not in avant and l not in txt.splitlines()]
-            p[k] = "\n".join(([txt.rstrip("\n")] if plus and txt.strip() else [txt] if not plus else []) + plus)
+        out = {}
+        if a in ("ecrit", "theme", "base", "carte"):  # ce qui modifie un profil
+            n = d.get("profil") or r["profil"]
+            if n and n not in self.profils:
+                raise ValueError("Ce profil n'existe plus.")
+            if not n:  # on ne touche pas à « Par défaut » : on en part
+                n = out["cree"] = self.libre("Mon profil")
+            p = copie(self.profils.get(n) or vide())
+            k = d["k"]
+            if k not in (THEMES if a == "theme" else CATS):
+                raise ValueError("Action inconnue.")
+            if a == "ecrit":
+                p["txt"][k] = str(d["txt"])
+            elif a == "carte":
+                p["off"][k] = bascule(p["off"].get(k, []), " ".join(str(d["l"]).split()), d["off"])
+            else:
+                ou = "themes_off" if a == "theme" else "base_off"
+                p[ou] = bascule(p[ou], k, d["off"])
             self.sauve(n, p)
-        elif a == "theme" and d["k"] in THEMES:
-            r["themes_off"] = bascule(r["themes_off"], d["k"], d["off"])
-        elif a == "pack" and d["pack"] in self.packs:
-            r["packs_off"] = bascule(r["packs_off"], d["pack"], d["off"])
-        elif a == "base" and d["k"] in CATS:
-            r["base_off"] = bascule(r["base_off"], d["k"], d["off"])
-        elif a == "carte" and d["k"] in CATS:
-            r["off"][d["k"]] = bascule(r["off"].get(d["k"], []), str(d["l"]), d["off"])
+            if "cree" not in out:
+                return out
+            r["profil"] = n
+        elif a == "choisit" and (d["profil"] == "" or d["profil"] in self.profils):
+            r["profil"] = d["profil"]
+        elif a == "joueurs":
+            r["joueurs_off"] = bool(d["off"])
+        elif a == "carte_joueur" and d["k"] in CATS:
+            r["joueurs_sans"][d["k"]] = bascule(r["joueurs_sans"].get(d["k"], []), str(d["l"]), d["off"])
         elif a == "sous":
             r["sous"] = nettoie(re.sub(r"[^\w '’!?.-]", "", str(d["sous"])), 18).strip()
-        elif a == "cree":
-            n = self.libre(nom_propre(d["nom"]))
-            self.sauve(n, {k: "" for k in CATS})
-            return {"pack": n}
-        elif a == "importe":
-            p, _ = analyse(str(d["txt"]))
-            if not any(p.values()):
-                raise ValueError("Aucune carte trouvée. Il faut un titre comme [Gages], puis une carte par ligne.")
+        elif a in ("cree", "importe"):
+            p = vide()
+            if a == "importe":
+                p = analyse(str(d["txt"]))
+                if p == vide():
+                    raise ValueError("Aucune carte trouvée. Il faut un titre comme [Gages], puis une carte par ligne.")
             n = self.libre(nom_propre(re.sub(r"\.txt$", "", str(d["nom"]), flags=re.I)))
             self.sauve(n, p)
-            return {"pack": n}
-        elif a == "supprime" and d["pack"] in self.packs:
-            n = d["pack"]
+            r["profil"] = n
+        elif a == "renomme" and r["profil"]:
+            avant, voulu = r["profil"], nom_propre(d["nom"])
+            if voulu != avant:
+                p = self.profils.pop(avant)
+                n = self.libre(voulu)
+                os.replace(self.chemin(avant), self.chemin(n))
+                self.sauve(n, p)
+                r["profil"] = n
+        elif a == "supprime" and r["profil"]:
+            n = r["profil"]
             os.makedirs(os.path.join(DOSSIER, "corbeille"), exist_ok=True)
             os.replace(self.chemin(n), os.path.join(DOSSIER, "corbeille", "%s %d.txt" % (n, time.time())))
-            del self.packs[n]
-            r["packs_off"] = bascule(r["packs_off"], n, False)
+            del self.profils[n]
+            r["profil"] = ""
         else:
             raise ValueError("Action inconnue.")
-        if a != "ecrit":
-            self.sauve_reglages()
-        return {}
+        self.sauve_reglages()
+        return out

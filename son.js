@@ -45,6 +45,9 @@ const Son = (() => {
       joue(k.arp[i], x => note(hz(x), t, dt * 1.6, {o: k.o === 'sine' ? 'triangle' : k.o, v: k.o === 'triangle' || k.o === 'sine' ? .09 : .035, bus: busM, filtre: 2200}));
       // la mélodie entre après 4 mesures, puis respire
       if (mes % 16 >= 4 && mes % 16 < 12) joue(k.chant[mes % 2][i], x => { for (const d of [1, 1.005]) note(hz(x + 12) * d, t, dt * 3, {o: k.o, v: k.o === 'triangle' || k.o === 'sine' ? .07 : .026, bus: busM, filtre: 3000, att: .015}) });
+      // quand la mélodie se tait, la ménagerie reprend le refrain ; sinon un cri de temps en temps
+      const cri = x => BETES[CHOEUR[style] || 'grenouille'](t, 2 ** ((x - 12) / 12), .13, busM);
+      if (mes % 16 >= 12) joue(REFRAIN[mes % 2][i], cri); else if (mes % 4 === 1 && i === n - 4) joue('3', cri);
       if (k.b[0][i] === 'x') note(130, t, .16, {o: 'sine', v: .38, bus: busM, vers: 42});
       if (k.b[1][i] === 'x') bruit(t, .13, {f: 1700, type: 'bandpass', v: .16, bus: busM, q: .7});
       if (k.b[2][i] === 'x') bruit(t, .04, {f: 7500, type: 'highpass', v: .055, bus: busM});
@@ -66,9 +69,16 @@ const Son = (() => {
   const fx = f => (...a) => { if (pret()) f(ac.currentTime + .01, ...a) };
   /* baisse la musique sous un gros bruitage */
   const baisse = (t, d) => { const g = busM.gain; g.cancelScheduledValues(t); g.setValueAtTime(.42, t); g.linearRampToValueAtTime(.1, t + .05); g.setValueAtTime(.1, t + d); g.linearRampToValueAtTime(.42, t + d + .6) };
+  /* la ménagerie : chantent aussi dans la musique, h = hauteur */
+  const BETES = {
+    grenouille(t, h = 1, v = .2, bus = busS) { for (const [d, n, f] of [[0, 5, 150], [.13, 11, 190]]) for (let i = 0; i < n; i++) note((f + i * 6) * h, t + d + i * .017, .022, {o: 'sawtooth', v: v * (.4 + .6 * i / n), bus, filtre: 1500 * h}) },
+    canard(t, h = 1, v = .2, bus = busS) { note(430 * h, t, .17, {o: 'sawtooth', v, bus, vers: 270 * h, filtre: 1700, att: .012}); note(870 * h, t, .12, {o: 'square', v: v * .3, bus, vers: 540 * h, filtre: 2400}); bruit(t, .1, {f: 1300, type: 'bandpass', v: v * .5, bus, q: 3}) },
+    chevre(t, h = 1, v = .15, bus = busS) { for (let i = 0; i < 9; i++) note((330 + i % 2 * 48) * h, t + i * .05, .06, {o: 'sawtooth', v, bus, filtre: 1900}) },
+  };
+  const CHOEUR = {comics: 'canard', cahier: 'canard', foraine: 'canard', voyage: 'chevre', love: 'chevre'}, REFRAIN = ['3.....3.4.......', '5...4...3.3.....'];
   const VOIX = [[330, 520], [200, 140], [620, 880], [260, 300], [440, 330], [160, 260]];
 
-  return {
+  const API = {
     on, reveille, pret: () => !!ac && ac.state === 'running',
     bascule(k) { on[k] = !on[k]; try { localStorage.setItem(k, on[k] ? '1' : '0') } catch {} },
     style(s) { if (s !== style) { style = s; pas = 0; quand = quand && ac ? ac.currentTime + .25 : 0 } },
@@ -90,6 +100,19 @@ const Son = (() => {
     tampon: fx((t, oui) => { note(150, t, .14, {o: 'sine', v: .6, vers: 50}); bruit(t, .06, {f: 900, v: .4}); (oui ? [12, 19] : [3, -3]).forEach((n, i) => note(hz(n + 12), t + .1 + i * .11, .22, {v: .07, filtre: 3000})) }),
     liquide: fx((t, d = 1.4) => { for (let i = 0; i < 16; i++) { const x = t + i * d / 16 + Math.random() * .04, f = 260 + i * 28 + Math.random() * 90; note(f, x, .07, {o: 'sine', v: .09, vers: f * 1.7}) } }),
     galop: fx(t => { note(190, t, .05, {o: 'sine', v: .25, vers: 90}) }),
+    grenouille: fx((t, h) => BETES.grenouille(t, h, .3)), canard: fx((t, h) => BETES.canard(t, h, .25)), chevre: fx((t, h) => BETES.chevre(t, h, .2)),
+    meuh: fx(t => { for (const d of [1, 1.01]) note(155 * d, t, 1.1, {o: 'sawtooth', v: .28, vers: 105, filtre: 650, att: .18}) }),
+    pet: fx(t => { for (let i = 0, x = t; i < 16; i++, x += .024 + i * .0022) note(100 - i * 2.5 + Math.random() * 26, x, .04, {o: 'sawtooth', v: .4, filtre: 480}) }),
+    boing: fx(t => { note(150, t, .13, {o: 'triangle', v: .35, vers: 540}); for (let i = 0; i < 9; i++) note(430 + (i % 2 ? 95 : -95) * (1 - i / 9), t + .11 + i * .05, .06, {o: 'triangle', v: .28 * (1 - i / 10)}) }),
+    sifflet: fx((t, bas) => note(bas ? 1500 : 380, t, .6, {o: 'sine', v: .2, vers: bas ? 260 : 1700, att: .03})),
+    klaxon: fx(t => { for (const x of [0, .24]) for (const f of [311, 392]) note(f, t + x, .18, {o: 'sawtooth', v: .13, filtre: 1500, att: .01}) }),
+    cri: fx(t => { note(600, t, .24, {o: 'sawtooth', v: .15, vers: 980, filtre: 1900, att: .03}); note(980, t + .22, .7, {o: 'sawtooth', v: .15, vers: 240, filtre: 1600}) }),
+    chute: fx((t, d = 1) => { baisse(t, d); note(1500, t, d, {o: 'sine', v: .17, vers: 260, att: .1}); note(90, t, d, {o: 'sawtooth', v: .2, vers: 210, filtre: 750, att: .05}); note(97, t, d, {o: 'sawtooth', v: .2, vers: 225, filtre: 750, att: .05}) }),
+    ovni: fx((t, d = 1.7) => { for (let x = 0, i = 0; x < d; x += .055, i++) note(720 + Math.sin(i * .9) * 170, t + x, .08, {o: 'sine', v: .11}) }),
   };
+  const tire = l => l[Math.random() * l.length | 0];
+  API.rate = () => tire([API.trombone, API.trombone, API.pet, API.chevre, () => API.sifflet(true), API.cri])();
+  API.bof = () => tire([API.pop, API.boing, API.canard, API.klaxon, API.pet])();
+  return API;
 })();
 window.Son = Son; // la page du mode test y accède

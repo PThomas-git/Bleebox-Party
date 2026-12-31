@@ -29,13 +29,16 @@ h2{font-weight:400;font-size:22px;margin:0;color:#fff;-webkit-text-stroke:6px va
 .b{display:flex;align-items:center;gap:6px;user-select:none;background:none;border:0;padding:2px 6px;color:#fff}
 .b:has(input:not(:checked)) .ic{opacity:.4}
 .sep{flex-basis:100%}
-#importe,#exporte,.danger{font-size:16px;border-width:2px}
-.danger{margin-left:auto;color:#c4001f;border-color:transparent;box-shadow:none}
+.reglages button{font-size:16px;border-width:2px}
+.perso{display:flex;gap:10px;flex:1}.perso[hidden]{display:none}
+.reglages .danger{margin-left:auto;background:none;color:#ff9aa8;border-color:transparent;box-shadow:none}
+#liste .g:not(:first-child){margin-top:8px}
 nav{display:flex;flex-direction:column;gap:2px;overflow:auto;min-height:0;padding:8px 0 8px 8px;background:#0a2a66;border-radius:16px;margin-right:-16px}
 nav button{display:flex;align-items:center;gap:8px;text-align:left;flex:none;font-size:17px;border:0;box-shadow:none;background:none;color:#fff;border-radius:12px 0 0 12px;padding:3px 12px}
 nav .ic,.b .ic{padding:2px;border-radius:7px;width:30px;height:30px;background:#ffd84a}
 nav button:nth-child(5n+1) .ic{background:#ffd84a}nav button:nth-child(5n+2) .ic{background:#8fe3ff}nav button:nth-child(5n+3) .ic{background:#ffb3d6}nav button:nth-child(5n+4) .ic{background:#a9f0b5}nav button:nth-child(5n) .ic{background:#d9c8ff}
 .b:nth-child(5n+1) .ic{background:#ffd84a}.b:nth-child(5n+2) .ic{background:#8fe3ff}.b:nth-child(5n+3) .ic{background:#ffb3d6}.b:nth-child(5n+4) .ic{background:#a9f0b5}.b:nth-child(5n) .ic{background:#d9c8ff}
+.b,nav button{text-shadow:0 .07em .1em #000c,0 0 .3em #0009}nav button[aria-current=true]{text-shadow:none}
 nav button:active{transform:none}
 nav button[aria-current=true]{background:#fff;color:var(--n)}
 nav i{font-style:normal;margin-left:auto;opacity:.75;font-size:15px}
@@ -55,7 +58,7 @@ nav i.zero{opacity:1;background:#d40029;color:#fff;border-radius:99px;padding:0 
 .int:disabled{opacity:.5}
 .ligne{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 select,input[type=text]{font:inherit;color:var(--n);background:#fff;border:2px solid var(--n);border-radius:7px;padding:5px 10px;min-width:0;box-shadow:inset 0 3px 0 #16102b22}
-#pack{flex:1}
+#profil{width:260px}
 #sous{width:150px}
 #aide{font:15px/1.35 system-ui,"Segoe UI",sans-serif;color:#4a4460}
 textarea{flex:1;min-height:120px;width:100%;resize:none;border:2px solid var(--n);border-radius:7px;box-shadow:inset 0 3px 0 #16102b22;padding:10px 14px;font:500 18px/1.5 system-ui,"Segoe UI",sans-serif;color:var(--n)}
@@ -65,72 +68,70 @@ textarea{flex:1;min-height:120px;width:100%;resize:none;border:2px solid var(--n
 <body>
 <div id="deco"></div>
 <header><span id="logo"></span><input type="text" id="sous" maxlength="18" aria-label="Sous-nom du jeu" placeholder="Sous-nom"><span id="etat" role="status"></span><button id="retour">Retour au jeu</button></header>
-<div class="reglages"><h2>Thèmes</h2><span id="themes" style="display:contents"></span><span class="sep"></span><h2>Packs</h2><span id="packs" style="display:contents"></span></div>
+<div class="reglages"><h2>Profil</h2><select id="profil" aria-label="Profil"></select><button id="nouveau">Nouveau</button><button id="importe">Importer</button><span class="perso"><button id="exporte">Exporter</button><button id="renomme">Renommer</button><button id="supprime" class="danger">Supprimer</button></span><input type="file" id="fichier" accept=".txt,text/plain" hidden><span class="sep"></span><h2>Thèmes</h2><span id="themes" style="display:contents"></span></div>
 <nav id="nav" aria-label="Jeux"></nav>
 <section class="boite"><div id="liste"></div></section>
 <section class="boite">
-<div class="ligne"><select id="pack" aria-label="Pack à remplir"></select><button id="nouveau">Nouveau</button></div>
-<div class="ligne"><button id="importe">Importer</button><button id="exporte">Exporter</button><button id="supprime" class="danger">Supprimer</button><input type="file" id="fichier" accept=".txt,text/plain" hidden></div>
+<div class="g">Tes cartes</div>
 <div id="aide"></div>
 <textarea id="t" spellcheck="false" aria-label="Une carte par ligne"></textarea>
 </section>
 <script src="/commun.js"></script>
 <script>
-let D, k = 'qui', pack = '', base = '', minuteur, file = Promise.resolve(), sale = false;
+let D, k = 'qui', minuteur, file = Promise.resolve(), sale = false;
 const decor = () => habille('monstre', innerWidth, innerHeight), dit = (t, non = false) => { $('#etat').textContent = t; $('#etat').className = non ? 'non' : '' };
 const demande = async d => { const r = await (await fetch('/api/cartes', d && {method: 'POST', body: JSON.stringify(d)})).json(); if (r.erreur) throw Error(r.erreur); return r };
 /* une action à la fois, dans l'ordre */
-const fais = d => file = file.then(async () => { try { const r = await demande(d); D = r; dit('Enregistré'); dessine(); return r } catch (e) { dit(e.message === 'Failed to fetch' ? 'Pas enregistré : le jeu est arrêté' : e.message, true); dessine() } });
+const fais = d => file = file.then(async () => { try { const r = await demande(d); D = r; dit(r.cree ? `Profil « ${r.cree} » créé` : 'Enregistré'); dessine(); return r } catch (e) { dit(e.message === 'Failed to fetch' ? 'Pas enregistré : le jeu est arrêté' : e.message, true); dessine() } });
 
 function dessine() {
   const y = $('#liste').scrollTop;
   $('#logo').innerHTML = logo(D.sous); if (document.activeElement !== $('#sous')) $('#sous').value = D.sous;
   $('#themes').innerHTML = Object.entries(D.themes).map(([c, x]) => `<label class="b"><input type="checkbox" class="int" data-theme="${c}" ${x.off ? '' : 'checked'}>${icone(x.ic)}${esc(x.nom)}</label>`).join('');
-  $('#packs').innerHTML = Object.entries(D.packs).map(([n, p]) => `<label class="b"><input type="checkbox" class="int" data-pack="${esc(n)}" ${p.off ? '' : 'checked'}>${esc(n)}</label>`).join('');
+  $('#profil').innerHTML = ['', ...D.profils].map(n => `<option ${n === D.profil ? 'selected' : ''}>${esc(n || 'Par défaut')}</option>`).join('');
+  $('.perso').hidden = !D.profil;
   $('#nav').innerHTML = Object.entries(D.cats).map(([c, x]) => `<button data-k="${c}" aria-current="${c === k}">${icone(x.ic)}${esc(x.nom)}<i class="${x.n ? '' : 'zero'}">${x.n}</i></button>`).join('');
-  const off = new Set(D.off[k] || []), bOff = D.base_off.includes(k);
-  const rang = (l, on, bloque, plus) => `<label class="c"><input type="checkbox" class="int" data-l="${esc(l).replace(/&#160;/g, ' ')}" ${on ? 'checked' : ''} ${bloque ? 'disabled' : ''}><span>${esc(l)}</span>${plus}</label>`;
-  let h = Object.entries(D.packs).map(([n, p]) => p.lignes[k].length ? `<label class="g"><input type="checkbox" class="int" data-pack="${esc(n)}" ${p.off ? '' : 'checked'}>${esc(n)}</label>` + p.lignes[k].map(x => rang(x.l, !x.e && !p.off && !off.has(x.l), x.e || p.off, x.e ? `<small class="e">${esc(x.e)}</small>` : '')).join('') : '').join('');
+  const off = new Set(D.off[k] || []), bOff = D.base_off.includes(k), J = D.joueurs, sans = new Set(J.sans[k] || []), textes = [];
+  const rang = (l, on, bloque, plus, j) => (textes.push(l), `<label class="c"><input type="checkbox" class="int" data-l ${j ? 'data-j' : ''} ${on ? 'checked' : ''} ${bloque ? 'disabled' : ''}><span>${esc(l)}</span>${plus}</label>`);
+  const rate = x => x.e ? `<small class="e">${esc(x.e)}</small>` : '';
+  let h = '';
+  if (D.lignes[k].length) h += `<div class="g">Tes cartes</div>` + D.lignes[k].map(x => rang(x.l, !x.e && !off.has(x.l), x.e, rate(x))).join('');
+  if (J.lignes[k].length) h += `<label class="g"><input type="checkbox" class="int" data-joueurs ${J.off ? '' : 'checked'}>Cartes des joueurs</label>` + J.lignes[k].map(x => rang(x.l, !x.e && !J.off && !sans.has(x.l), x.e || J.off, rate(x), 1)).join('');
   h += `<label class="g"><input type="checkbox" class="int" data-base ${bOff ? '' : 'checked'}>Cartes du jeu</label>` + D.cats[k].base.map(x => {
     const t = x.t.filter(t => D.themes[t].off);
     return rang(x.l, !bOff && !t.length && !off.has(x.l), bOff || t.length, t.map(t => `<small>${esc(D.themes[t].nom)}</small>`).join(''));
   }).join('');
   $('#liste').innerHTML = h; $('#liste').scrollTop = y;
-  // data-l doit rester le texte exact
-  const ls = [...Object.values(D.packs).flatMap(p => p.lignes[k].map(x => x.l)), ...D.cats[k].base.map(x => x.l)];
-  document.querySelectorAll('[data-l]').forEach((b, i) => b.ligne = ls[i]);
-  document.querySelectorAll('[data-pack]').forEach(b => b.nomPack = Object.keys(D.packs).find(n => esc(n) === esc(b.dataset.pack)) ?? b.dataset.pack);
-  if (!D.packs[pack]) pack = D.packs['Mes cartes'] ? 'Mes cartes' : Object.keys(D.packs)[0] || '';
-  $('#pack').innerHTML = Object.keys(D.packs).map(n => `<option ${n === pack ? 'selected' : ''}>${esc(n)}</option>`).join('');
-  for (const b of ['#exporte', '#supprime', '#t']) $(b).disabled = !pack;
-  $('#aide').textContent = 'Une carte par ligne. ' + D.cats[k].aide; $('#t').placeholder = pack ? D.cats[k].ex : 'Crée un pack d\'abord';
-  if (!sale) { const v = D.packs[pack]?.txt[k] ?? ''; if ($('#t').value !== v) $('#t').value = v; base = v }
+  document.querySelectorAll('[data-l]').forEach((b, i) => b.ligne = textes[i]); // le texte exact, pas celui embelli par esc()
+  $('#aide').textContent = 'Une carte par ligne. ' + D.cats[k].aide; $('#t').placeholder = D.cats[k].ex;
+  if (!sale) { const v = D.txt[k]; if ($('#t').value !== v) $('#t').value = v }
 }
 function ecris() {
   clearTimeout(minuteur);
-  if (sale) { const d = {a: 'ecrit', pack, k, txt: $('#t').value, avant: base}; sale = false; base = d.txt; return fais(d).then(r => { if (!r) sale = true; return r }) }
+  if (sale) { const d = {a: 'ecrit', profil: D.profil, k, txt: $('#t').value}; sale = false; return fais(d).then(r => { if (!r) sale = true; return r }) }
   return file;
 }
 $('#t').oninput = () => { sale = true; dit('…'); clearTimeout(minuteur); minuteur = setTimeout(ecris, 700) };
 $('#nav').onclick = async e => { const b = e.target.closest('[data-k]'); if (b) { const c = b.dataset.k; await ecris(); if (sale) return; k = c; $('#liste').scrollTop = 0; dessine() } };
-$('#pack').onchange = async e => { const n = Object.keys(D.packs)[e.target.selectedIndex]; await ecris(); if (sale) return; pack = n; dessine() };
+$('#profil').onchange = async e => { const n = ['', ...D.profils][e.target.selectedIndex]; await ecris(); if (sale) return; fais({a: 'choisit', profil: n}) };
 document.addEventListener('change', e => {
   const b = e.target, off = !b.checked;
   if (b.dataset.theme) fais({a: 'theme', k: b.dataset.theme, off});
-  else if (b.nomPack) fais({a: 'pack', pack: b.nomPack, off});
+  else if ('joueurs' in b.dataset) fais({a: 'joueurs', off});
   else if ('base' in b.dataset) fais({a: 'base', k, off});
-  else if (b.ligne) fais({a: 'carte', k, l: b.ligne, off});
+  else if (b.ligne) fais({a: 'j' in b.dataset ? 'carte_joueur' : 'carte', k, l: b.ligne, off});
 });
 $('#sous').onchange = () => fais({a: 'sous', sous: $('#sous').value});
-const neuf = async d => { await ecris(); const r = await fais(d); if (r) { pack = r.pack; dessine() } return r };
-$('#nouveau').onclick = async () => { const n = prompt('Nom du pack ?', 'Mon pack'); if (n) { await neuf({a: 'cree', nom: n}); $('#t').focus() } };
+const apres = async d => { await ecris(); if (!sale) return fais(d) };
+$('#nouveau').onclick = async () => { const n = prompt('Nom du profil ?', 'Mon profil'); if (n) apres({a: 'cree', nom: n}) };
+$('#renomme').onclick = async () => { const n = prompt('Nouveau nom ?', D.profil); if (n) apres({a: 'renomme', nom: n}) };
 $('#importe').onclick = () => $('#fichier').click();
 $('#fichier').onchange = async e => {
-  for (const f of e.target.files) { const r = await neuf({a: 'importe', nom: f.name, txt: await f.text()}); if (r) dit(`« ${r.pack} » importé : ${Object.values(r.packs[r.pack].lignes).flat().filter(x => !x.e).length} cartes`) }
+  for (const f of e.target.files) { const r = await apres({a: 'importe', nom: f.name, txt: await f.text()}); if (r) dit(`« ${r.profil} » importé : ${Object.values(r.lignes).flat().filter(x => !x.e).length} cartes`) }
   e.target.value = '';
 };
-$('#exporte').onclick = async () => { await ecris(); if (!sale) location = '/api/export?pack=' + encodeURIComponent(pack) };
-$('#supprime').onclick = async () => { if (confirm(`Mettre le pack « ${pack} » à la corbeille ?`)) { await ecris(); fais({a: 'supprime', pack}) } };
+$('#exporte').onclick = async () => { await ecris(); if (!sale) location = '/api/export?pack=' + encodeURIComponent(D.profil) };
+$('#supprime').onclick = () => { if (confirm(`Mettre le profil « ${D.profil} » à la corbeille ?`)) apres({a: 'supprime'}) };
 $('#retour').onclick = async () => { await ecris(); if (!sale) location = '/ecran' };
 addEventListener('beforeunload', e => { if (sale) e.preventDefault() });
 addEventListener('resize', decor); decor();

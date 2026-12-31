@@ -175,6 +175,7 @@ fieldset{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:calc(.7*var
 .option input{appearance:none;margin:0;width:calc(4*var(--u));height:calc(2.2*var(--u));border-radius:99px;background:#0a2a66;position:relative;cursor:pointer}
 .option input::after{content:"";position:absolute;top:calc(.3*var(--u));left:calc(.3*var(--u));width:calc(1.6*var(--u));height:calc(1.6*var(--u));border-radius:50%;background:#fff;transition:transform .15s}
 .option input:checked{background:#1fae57}.option input:checked::after{transform:translateX(calc(1.8*var(--u)))}
+.onglet,.tuile,.duree span,.option,#go{text-shadow:0 .07em .1em #000c,0 0 .3em #0009}.duree input:checked+span{text-shadow:none}
 .option input:focus-visible,.onglet:focus-visible{outline:4px solid #fff;outline-offset:2px}
 .salon button.lien{background:#fff;font-size:calc(1.9*var(--u));padding:calc(.7*var(--u)) calc(1.6*var(--u));border-width:calc(.35*var(--u))}
 #go{background:#1fae57;color:#fff}
@@ -271,11 +272,81 @@ function flotte(st) {
   const f = FLOT[st] || FLOT.monstre;
   $('#flot').innerHTML = Array.from({length: 9}, (_, i) => `<svg viewBox="-66 -66 132 132" style="left:${(i * 11.3 + Math.random() * 6).toFixed(1)}%;animation-duration:${(15 + Math.random() * 13).toFixed(1)}s;animation-delay:-${(Math.random() * 25).toFixed(1)}s">${f[i % f.length]}</svg>`).join('');
 }
-function rideau(st) { // des bandes balayent l'écran quand on change d'univers
-  if (calme) return;
-  const c = STYLES[st], q = [c[2], c[5], c[0], c[4]], b = $('#rideau');
-  b.innerHTML = q.map((x, i) => `<i style="top:${i * 25 - .5}%;background:${x}"></i>`).join('');
-  [...b.children].forEach((x, i) => { x.animate([{transform: 'none'}, {transform: `translateX(${i % 2 ? '' : '-'}110%)`}], {duration: 480, delay: 90 + i * 70, easing: 'cubic-bezier(.6,0,.9,.5)', fill: 'both'}).onfinish = () => x.remove() });
+/* ---------- transitions ---------- */
+const N = '#16102b', trait = (d, c, w = 6) => `<path d="${d}" fill="${c}" stroke="${N}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
+const oeil = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="${N}" stroke-width="5"/><circle cx="${x + r * .25}" cy="${y}" r="${r * .42}" fill="${N}"/>`;
+const ACTEURS = {
+  avion: [240, 140, trait('M24 66L6 20H42L64 48Z', '#ffe03a') + trait('M118 48Q120 10 147 10T176 48Z', '#ff4fa3') + oeil(138, 30, 11) + oeil(161, 30, 11) + trait('M20 70Q20 42 70 44L180 46Q226 50 226 74Q226 98 180 100H60Q24 100 20 70Z', '#ff5147') + trait('M100 78L68 130H112L152 78Z', '#ffe03a') + trait('M228 36Q240 74 228 112Q218 74 228 36Z', '#fff', 5)],
+  grenouille: [220, 180, trait('M40 120Q-6 128 12 172H78Z', '#1fae57') + trait('M180 120Q226 128 208 172H142Z', '#1fae57') + trait('M30 116Q30 50 110 50T190 116Q190 166 110 166T30 116Z', '#2ee07a') + oeil(68, 40, 28) + oeil(152, 40, 28) + trait('M58 104Q110 150 162 104', 'none', 7) + trait('M94 126Q98 164 114 160Q128 156 124 125Z', '#ff4fa3', 5)],
+  ovni: [260, 120, trait('M76 56Q78 6 130 6T184 56Z', '#8fe3ff') + trait('M112 52Q112 22 130 22T148 52Z', '#2ee07a', 5) + oeil(130, 38, 8) + trait('M8 74Q20 46 130 46T252 74Q232 108 130 108T8 74Z', '#b48cff') + [50, 104, 158, 212].map(x => `<circle cx="${x}" cy="80" r="9" fill="#ffe03a" stroke="${N}" stroke-width="4"/>`).join('')],
+  vache: [200, 150, trait('M50 96V142H68V100M130 96V142H148V100', '#fff') + trait('M30 60Q30 36 60 36H140Q166 36 166 66T140 106H60Q30 106 30 60Z', '#fff') + trait('M70 38Q66 66 92 66T112 38Z', N, 2) + trait('M116 104Q116 84 134 84T150 104Z', N, 2) + trait('M142 30Q142 12 166 12T190 34Q194 62 168 62T142 30Z', '#fff') + trait('M156 46Q156 38 172 38T190 48Q190 62 172 62T156 46Z', '#ffb3d6', 5) + oeil(160, 26, 7) + oeil(177, 26, 7)],
+  canard: [170, 150, trait('M62 122L52 144H76ZM98 122L90 144H114Z', '#ff8a1f', 5) + trait('M8 62Q34 82 70 66Q88 60 86 40Q88 8 118 8T148 42Q148 58 138 66Q146 126 80 126Q20 126 8 62Z', '#ffe03a') + trait('M142 34L168 42L144 54Z', '#ff8a1f', 5) + oeil(122, 32, 10) + trait('M44 86Q70 112 96 84', 'none', 5)],
+};
+const etoile = (n, r, q, c, w = 10) => trait(Array.from({length: n * 2}, (_, i) => { const a = i * Math.PI / n, x = (i % 2 ? q : r) * (i % 4 ? 1 : .86); return `${i ? 'L' : 'M'}${(Math.cos(a) * x).toFixed(1)} ${(Math.sin(a) * x).toFixed(1)}` }).join('') + 'Z', c, w);
+/* pose un acteur sur le rideau ; ses mouvements se jouent avec anime() */
+function acteur(quoi, h, css = '', dans = $('#rideau')) {
+  const [l, H, d] = ACTEURS[quoi] || quoi, x = document.createElement('div'); x.style.cssText = `position:absolute;left:0;top:0;width:${h * l / H}vh;height:${h}vh;${css}`;
+  x.innerHTML = `<svg viewBox="-6 -6 ${l + 12} ${H + 12}" width="100%" height="100%" style="display:block;overflow:visible">${d}</svg>`; dans.append(x); return x;
+}
+const anime = (el, images, duration, o) => el.animate(images.map(x => typeof x === 'string' ? {transform: x} : x), {duration, fill: 'both', ...o});
+const secoue = () => anime(m, ['translate(14px,-10px)', 'translate(-14px,10px)', 'none'], 85, {iterations: 7, fill: 'none'});
+const TRANSITIONS = {
+  bandes(st) {
+    const c = STYLES[st]; Son.souffle();
+    $('#rideau').innerHTML = [c[2], c[5], c[0], c[4]].map((x, i) => `<i style="top:${i * 25 - .5}%;background:${x}"></i>`).join('');
+    [...$('#rideau').children].forEach((x, i) => anime(x, ['none', `translateX(${i % 2 ? '' : '-'}110%)`], 480, {delay: 90 + i * 70, easing: 'cubic-bezier(.6,0,.9,.5)'}));
+    return 800;
+  },
+  avion(st, plus) {
+    const a = acteur('avion', 24); Son.chute(1);
+    anime(a, [{transform: 'translate(-45vh,8vh) rotate(-6deg)'}, {transform: 'translate(34vw,10vh) rotate(4deg)', offset: .5}, {transform: 'translate(58vw,56vh) rotate(62deg)'}], 1000, {easing: 'ease-in'});
+    for (let i = 0; i < 8; i++) { // fumée
+      const q = i / 8, f = acteur([100, 100, trait('M50 10A40 40 0 1 0 50 90A40 40 0 1 0 50 10Z', i % 2 ? '#6b6580' : '#d9d5e6')], 9, `left:${8 + q * 52}vw;top:${q < .5 ? 16 : 16 + (q - .5) * 90}vh;z-index:-1`);
+      anime(f, [{transform: 'scale(0)', opacity: 1}, {transform: 'scale(1.1) translateY(-3vh)', opacity: 1, offset: .5}, {transform: 'scale(.7) translateY(-9vh)', opacity: 0}], 800, {delay: 330 + q * 620});
+    }
+    plus(() => {
+      a.remove(); Son.boum(); secoue();
+      const b = acteur([600, 600, `<g transform="translate(300 300)">${etoile(12, 300, 170, '#ff5147')}${etoile(11, 225, 125, '#ff8a1f')}${etoile(10, 150, 85, '#ffe03a')}${etoile(9, 80, 45, '#fff', 6)}</g>`], 150, 'left:calc(66vw - 75vh);top:-5vh');
+      anime(b, [{transform: 'scale(0) rotate(-30deg)', opacity: 1}, {transform: 'scale(1.15)', opacity: 1, offset: .25}, {transform: 'scale(1) rotate(6deg)', opacity: 1, offset: .6}, {transform: 'scale(1.3) rotate(10deg)', opacity: 0}], 850);
+      ['avion', 'canard'].forEach((_, i) => { // l'hélice et une roue s'échappent
+        const d = acteur([80, 80, i ? '<circle cx="40" cy="40" r="26" fill="#fff" stroke="#16102b" stroke-width="18"/>' : trait('M36 2Q50 40 36 78Q26 40 36 2Z', '#fff')], 9, 'left:62vw;top:62vh');
+        anime(d, ['none', {transform: `translate(${i ? 22 : -34}vw,-52vh) rotate(500deg)`, offset: .45}, `translate(${i ? 38 : -58}vw,50vh) rotate(1300deg)`], 1300);
+      });
+    }, 960);
+    return 2400;
+  },
+  grenouille(st, plus) {
+    const x = acteur([1, 1, ''], 34, 'top:62vh;width:42vh'), g = acteur('grenouille', 34, 'transform-origin:50% 100%', x);
+    anime(x, ['translateX(-45vh)', 'translateX(104vw)'], 2100);
+    anime(g, [{transform: 'scale(1.18,.78)', easing: 'cubic-bezier(.1,.7,.4,1)'}, {transform: 'translateY(-44vh) scale(.92,1.12)'}], 350, {iterations: 6, direction: 'alternate'});
+    [0, 700, 1400].forEach((t, i) => plus(() => { i % 2 ? Son.boing() : Son.grenouille(.8 + i * .15) }, t + 20));
+    return 2150;
+  },
+  ovni(st, plus) {
+    const o = acteur('ovni', 22, 'left:calc(50vw - 24vh);top:3vh;z-index:1'), v = acteur('vache', 22, 'left:calc(50vw - 15vh);top:74vh');
+    const r = acteur([200, 300, '<path d="M70 0H130L200 300H0Z" fill="#fff36b" opacity=".6"/>'], 78, 'left:calc(50vw - 26vh);top:20vh;transform-origin:50% 0;z-index:-1'); Son.ovni(1.9);
+    anime(o, [{transform: 'translateX(-90vw) rotate(-14deg)', easing: 'ease-out'}, {transform: 'none', offset: .25}, {transform: 'rotate(4deg)', offset: .5}, {transform: 'none', offset: .75, easing: 'ease-in'}, {transform: 'translate(80vw,-30vh) rotate(-20deg)'}], 2200);
+    anime(r, [{transform: 'scaleX(0)', opacity: 0}, {transform: 'none', opacity: 1, offset: .2}, {transform: 'none', opacity: 1, offset: .8}, {transform: 'scaleX(0)', opacity: 0}], 1200, {delay: 500});
+    anime(v, [{transform: 'translateY(30vh)'}, {transform: 'none', offset: .25}, {transform: 'none', offset: .4}, {transform: 'translateY(-60vh) rotate(320deg) scale(.1)', offset: .99}, {transform: 'translateY(-60vh) scale(0)'}], 1650);
+    plus(Son.meuh, 650);
+    return 2250;
+  },
+  canards(st, plus) {
+    for (let i = 0; i < 11; i++) {
+      const h = 13 + i * 37 % 15, x = acteur([1, 1, ''], h, `top:${8 + i * 29 % 72}vh;width:${h * 1.15}vh`), c = acteur('canard', h, 'transform-origin:50% 90%', x), t = i * 53 % 500;
+      anime(x, ['translateX(-35vh)', 'translateX(106vw)'], 1300 + i * 71 % 400, {delay: t}); anime(c, ['rotate(-13deg)', 'translateY(-14%) rotate(13deg)'], 110, {iterations: 20, direction: 'alternate'});
+      if (i % 2) plus(() => Son.canard(.75 + i * .06), t + 150 + i * 60);
+    }
+    return 2200;
+  },
+};
+let sac = [], tourR = 0;
+/* gros numéro pour un nouveau jeu, simples bandes le reste du temps */
+function rideau(st, gros) {
+  if (calme) return Son.souffle();
+  if (gros && !sac.length) sac = Object.keys(TRANSITIONS).filter(k => k !== 'bandes').sort(() => Math.random() - .5);
+  const id = ++tourR, plus = (f, t) => setTimeout(() => id === tourR && f(), t); $('#rideau').textContent = '';
+  plus(() => $('#rideau').textContent = '', TRANSITIONS[gros ? sac.pop() : 'bandes'](st, plus) + 60);
 }
 function confettis(n = 70) {
   if (calme) return;
@@ -343,7 +414,7 @@ const E = {
       ${['jeux', 'minis'].map(g => `<fieldset id="f-${g}" aria-label="${g === 'jeux' ? 'Manches' : 'Mini-jeux'}">${Object.entries(d[g]).filter(([k]) => d.dispo.includes(k)).map(([k, n]) => `<label class="tuile"><input type="checkbox" name="${g}" value="${k}" ${choix.non.includes(k) ? '' : 'checked'}><span>${icone(ICJEU[k] || k)}${esc(n)}</span></label>`).join('')}</fieldset>`).join('')}</div>
       <div class="reglage"><fieldset class="duree" aria-label="Durée">${[[2, 'Courte'], [4, 'Normale'], [6, 'Longue'], [11, 'Toute la nuit']].map(([n, t]) => `<label><input type="radio" name="n" value="${n}" ${n === choix.n ? 'checked' : ''}><span>${t}</span></label>`).join('')}</fieldset>
       <fieldset aria-label="Options">${[['gages', 'Gages'], ['alcool', 'Alcool'], ['predictions', 'Prédictions ' + d.annee]].filter(([k]) => k !== 'alcool' || d.alcool).map(([k, t]) => `<label class="option"><input type="checkbox" id="o-${k}" ${choix.non.includes(k) ? '' : 'checked'}>${t}</label>`).join('')}</fieldset></div>
-      <div class="lance"><button id="go">Lancer la partie</button><button class="lien" data-page="/perso">Cartes</button><button class="lien" data-page="/test">Mode test</button></div><span id="err" role="alert"></span></div></div>`;
+      <div class="lance"><button id="go">Lancer la partie</button><button class="lien" data-page="/perso">Cartes : ${esc(d.profil.length > 18 ? d.profil.slice(0, 17) + '…' : d.profil)}</button><button class="lien" data-page="/test">Mode test</button></div><span id="err" role="alert"></span></div></div>`;
     const onglet = o => { choix.o = o; for (const g of ['jeux', 'minis']) $('#f-' + g).hidden = g !== o; m.querySelectorAll('[data-o]').forEach(b => b.setAttribute('aria-pressed', b.dataset.o === o)); ajuste() };
     const garde = () => {
       choix.n = +$('[name=n]:checked').value;
@@ -371,14 +442,14 @@ const E = {
   },
   message(e) {
     m.innerHTML = (e.qui ? grand(e.qui, {triste: e.triste, cage: e.cage}) : '') + pan(e.txt) + `<p>${esc(e.sous)}</p>`;
-    if (e.boum) { m.animate([{transform: 'translate(12px,-8px)'}, {transform: 'translate(-12px,8px)'}, {transform: 'none'}], {duration: 90, iterations: 6}); Son.boum(); m.animate([{filter: 'brightness(4)'}, {filter: 'none'}], 350) } else if (e.triste) Son.trombone(); else Son.tada();
+    if (e.boum) { m.animate([{transform: 'translate(12px,-8px)'}, {transform: 'translate(-12px,8px)'}, {transform: 'none'}], {duration: 90, iterations: 6}); Son.boum(); m.animate([{filter: 'brightness(4)'}, {filter: 'none'}], 350) } else if (e.triste) Son.rate(); else Son.tada();
   },
   options(e) { m.innerHTML = pan(e.titre) + avecDessin(e, `<div class="grille">${e.options.map(o => `<div class="carte">${esc(o)}</div>`).join('')}</div>`); traceDessin(e); son([[523, .1], [440, .1], [523, .2]]) },
   reveal(e) {
     m.innerHTML = pan(e.titre) + avecDessin(e, `<div class="grille">${e.lignes.map((l, k) => `<div class="carte rev ${l.vrai ? 'vrai' : ''}" style="animation-delay:${k * 1.2 + .3}s">${esc(l.txt)}
       <small>${l.vrai ? (l.label || 'LA VRAIE') + (l.label ? ' · ' + esc(l.de) : '') : esc(l.de)}${votes(l)}</small></div>`).join('')}</div>`);
     traceDessin(e);
-    e.lignes.forEach((l, k) => setTimeout(() => { if (cle === e.id) l.vrai ? (Son.tada(), confettis(30)) : Son.pop() }, k * 1200 + 300));
+    e.lignes.forEach((l, k) => setTimeout(() => { if (cle === e.id) l.vrai ? (Son.tada(), confettis(30)) : Son.bof() }, k * 1200 + 300));
   },
   duel(e) {
     m.innerHTML = pan(e.titre) + `<div class="bulles">${e.options.map((o, k) => {
@@ -410,7 +481,7 @@ const E = {
     m.innerHTML = `<div class="scene">${roue(p)}<div class="liste">${[...e.parts].sort((a, b) => b.n - a.n).map(j => `<div>${monstre(j)}<b>${esc(j.nom)}</b>${Math.round(j.n / T * 100)} %</div>`).join('')}</div></div>`;
     setTimeout(() => cle === e.id && tourne(p, e.gagnant, e.alea), 1500);
   },
-  gage(e) { m.innerHTML = `<div class="scene"><div>${grand(e.qui, {triste: true})}${nom(e.qui)}</div><div class="sousbock entre">${esc(e.txt)}</div></div>`; Son.trombone() },
+  gage(e) { m.innerHTML = `<div class="scene"><div>${grand(e.qui, {triste: true})}${nom(e.qui)}</div><div class="sousbock entre">${esc(e.txt)}</div></div>`; Son.rate() },
   bouton(e) { m.innerHTML = `<div class="tremble">${icone('bouton')}</div><div class="pot" id="pot">20</div><div class="rang">${e.joueurs.map(j => `<div id="b${j.i}">${monstre(j)}${nom(j)}<span class="et" style="visibility:hidden">0</span></div>`).join('')}</div>` },
   ville(e) {
     m.innerHTML = num(e) + `<div class="pan ${e.ou ? '' : 'entre'}"><div class="ville">${esc(e.nom)}</div></div>${e.ou ? `<div class="tampon" style="background:${e.ok ? '#0a7540' : '#c4001f'}">${e.ok ? 'Bosnie' : 'Pas Bosnie'}</div>${e.ok ? '' : `<div class="et" style="font-size:1.4em">${esc(e.ou)}</div>`}` : ''}`;
@@ -456,8 +527,8 @@ function affiche(d) {
     const premier = cle === null, change = e.style !== ambiance;
     cle = e.id; porteur = null; pot = 0; ambiance = e.style; document.body.dataset.t = e.type; Son.vite(e.type === 'patate' || e.type === 'course' ? 1.3 : 1);
     habille(e.style, 1280, 720); Son.style(e.style);
-    if (change) { flotte(e.style); if (!premier) { rideau(e.style); Son.souffle(); const k = $('#deco'); k.classList.remove('change'); void k.offsetWidth; k.classList.add('change') } }
-    E[e.type]?.(e, d); ajuste();
+    if (change) { flotte(e.style); if (!premier) { rideau(e.style, e.type === 'regles' || e.type === 'titre' || e.type === 'final'); const k = $('#deco'); k.classList.remove('change'); void k.offsetWidth; k.classList.add('change') } }
+    E[e.type]?.(e, d); ajuste(); if (e.type !== 'salon') ombre(m);
   }
   vivant(e, d);
   const attend = d.joueurs.some(j => !j.fini) && e.type !== 'patate';
@@ -465,7 +536,7 @@ function affiche(d) {
   const saut = new Set(); for (const j of d.joueurs) { const a = finis.get(j.i); if (a === undefined && finis.size + 1 && troupe !== '' || (a === false && j.fini && d.en_jeu && e.type !== 'patate' && d.joueurs.some(x => !x.fini))) { saut.add(j.i); Son.voix(j.i) } }
   const nouveaux = new Set(d.joueurs.filter(j => !finis.has(j.i) && !d.en_jeu).map(j => j.i)); finis = new Map(d.joueurs.map(j => [j.i, j.fini]));
   const h = d.joueurs.map(j => `<div class="j ${j.la ? '' : 'parti'} ${nouveaux.has(j.i) ? 'neuf' : saut.has(j.i) ? 'la' : ''} ${attend && j.fini && d.en_jeu ? 'pret' : ''}" style="--c:${j.couleur}">${monstre(j).replace('"mo"', `"mo ${!d.en_jeu || (attend && !j.fini) ? 'saute' : ''}" data-d="${j.i}"`)}<b>${esc(j.nom)}${d.en_jeu ? '' : ` <span role="button" tabindex="0" data-vire="${j.i}" aria-label="Retirer ${esc(j.nom)}" style="cursor:pointer">×</span>`}</b></div>`).join('');
-  if (h.replace(/ neuf | la /g, '  ') !== troupe.replace(/ neuf | la /g, '  ')) { troupe = h; $('#js').innerHTML = h; $('#js').querySelectorAll('.mo').forEach(x => x.style.animationDelay = -x.dataset.d * .17 + 's') }
+  if (h.replace(/ neuf | la /g, '  ') !== troupe.replace(/ neuf | la /g, '  ')) { troupe = h; $('#js').innerHTML = h; $('#js').querySelectorAll('.mo').forEach(x => x.style.animationDelay = -x.dataset.d * .17 + 's'); ajuste() }
   document.body.classList.toggle('jeu', d.en_jeu); $('#pause').hidden = !d.pause; Son.pause(d.pause);
   const b = $('#temps'); b.getAnimations().forEach(a => a.cancel()); tics.forEach(clearTimeout); tics = [];
   b.style.transform = '';

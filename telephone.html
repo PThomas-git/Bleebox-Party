@@ -315,7 +315,7 @@ function affiche(d) {
     cle = k; minuteurs.forEach(t => { clearTimeout(t); clearInterval(t) }); minuteurs = [];
     m.scrollTop = 0;
     if (envoye) centre(vue.type === 'pret' ? 'Prêt !' : 'Envoyé !');
-    else { vues[vue.type](vue); if (!passif) navigator.vibrate?.(60) }
+    else { vues[vue.type](vue); ombre(m); if (!passif) navigator.vibrate?.(60) }
   }
   clearTimeout(affiche.auto);
   const b = $('#temps');

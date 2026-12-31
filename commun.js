@@ -168,6 +168,15 @@ const DECO = {
   },
 };
 let styleActuel = null;
+/* ombre noire derrière les textes clairs seulement : sur du texte foncé, elle ferait sale */
+const OMBRE = '0 .07em .1em #000c, 0 0 .3em #0009';
+function ombre(racine) {
+  for (const x of racine.querySelectorAll('*')) {
+    if (x.closest('svg') || ![...x.childNodes].some(n => n.nodeType === 3 && n.data.trim())) continue;
+    const [r, v, b] = getComputedStyle(x).color.match(/[\d.]+/g).map(Number);
+    x.style.textShadow = r * .3 + v * .59 + b * .11 > 150 ? OMBRE : 'none';
+  }
+}
 function habille(s, W, H) {
   if (s === styleActuel || !STYLES[s]) return; styleActuel = s;
   const [f, t, p, pt, b, bo, bt] = STYLES[s], st = document.body.style;
