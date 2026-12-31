@@ -82,6 +82,23 @@ button:active{animation:none!important}
 @media (max-height:740px){.opts .m .mo{width:44px}.opts .m{padding:4px}.gros{min-height:200px}}
 form{display:flex;flex-direction:column;gap:12px;width:100%}
 #perdu{position:fixed;inset:auto 0 0;background:#c4001f;color:#fff;text-align:center;padding:10px;font-family:system-ui,sans-serif}
+#arret{position:fixed;inset:0;background:#16102bd9;color:#fff;display:grid;place-items:center;font:400 44px 'Lilita One',system-ui,sans-serif;z-index:3}
+/* ce qu'il faut faire maintenant : même bandeau jaune que sur l'écran */
+#faire{flex:none;background:#ffe03a;color:#16102b;border-bottom:4px solid #16102b;padding:9px 14px;text-align:center;font:400 20px/1.15 'Lilita One',system-ui,sans-serif;text-wrap:balance}
+#faire.neuf{animation:faire .5s cubic-bezier(.2,1.7,.4,1)}
+@keyframes faire{from{transform:scale(.7);opacity:0}}
+.tele{width:min(44vw,190px)!important;height:auto!important;animation:regarde 1.6s infinite alternate ease-in-out}
+@keyframes regarde{from{transform:rotate(-4deg)}to{transform:rotate(4deg) translateY(-4px)}}
+.dit{text-align:center;font:400 19px/1.25 system-ui,sans-serif;background:var(--pan);color:var(--pantxt);border-radius:12px;padding:8px 12px}
+canvas.vu{width:min(100%,40vh);margin:0 auto}
+/* décorer son Blee */
+.miroir{display:grid;grid-template-columns:56px 1fr 56px;gap:8px 10px;align-items:center;width:100%;max-width:340px;margin:0 auto}
+.miroir .blee{grid-column:1/-1;justify-self:center}.miroir .blee .mo{width:min(38vw,150px)}
+.miroir button{min-height:46px;padding:0;margin-bottom:5px;font-size:26px;line-height:1;background:#fff;color:#16102b;border-width:4px;box-shadow:0 5px 0 var(--n)}
+.miroir span{text-align:center;color:#fff;font:400 21px/1.1 'Lilita One',system-ui,sans-serif}
+.piste{height:30px;background:#0006;border-radius:99px;position:relative;border:4px solid var(--n);flex:none}
+.piste i{position:absolute;inset:0;border-radius:99px;background:#1fae57;transform-origin:left;transform:scaleX(0)}
+.oups{background:#ff2f4e!important;color:#fff!important}
 #perdu[hidden]{display:none}
 [data-s=arcade]{font-size:14px;line-height:1.5}
 [data-s=arcade] h1{font-size:17px;line-height:1.5}[data-s=arcade] .centre h1{font-size:22px}
@@ -91,14 +108,27 @@ form{display:flex;flex-direction:column;gap:12px;width:100%}
 [data-s=tarot] :is(h1,button){font-weight:700}
 [data-s=voyage] h1{font-family:system-ui,Roboto,sans-serif;font-weight:800;font-size:40px}
 [data-s=bistrot] h1,[data-s=love] :is(h1,button){font-family:'Patrick Hand',system-ui,sans-serif}
+/* petit téléphone ou longue question : on se resserre avant de devoir défiler */
+main.s1{gap:8px;padding:10px 12px 10px}main.s1 h1{font-size:22px;padding:9px 12px;margin:-10px -12px 2px}
+main.s1 .et .ic{width:46px;height:46px}main.s1 .et li{padding:5px 0;font-size:19px}main.s1 #pret{min-height:76px}
+main.s1 .opts{gap:6px}main.s1 .opts .m .mo{width:36px}main.s1 .opts .m{padding:3px;font-size:18px;min-height:0}main.s1 .opts .i{padding:4px}main.s1 .opts .i .ic{width:76px;height:76px}
+main.s1 button{border-width:4px}main.s1 .opts button:not(.m,.i){font-size:18px;min-height:50px;padding:7px 10px}main.s1 textarea{height:84px}main.s1 .ic{width:76px;height:76px}main.s1 .dit{font-size:17px;padding:5px 10px}
+main.s1 canvas.vu{width:min(100%,29vh)}main.s1 .outils button{min-height:44px}main.s1 .outils .ic{width:30px;height:30px}
+main.s2 h1{font-size:18px;line-height:1.15;padding:6px 10px}main.s2 .et .ic{width:36px;height:36px}main.s2 .et li{font-size:17px}main.s2 #pret{min-height:62px}
+main.s2 .opts .m .mo{width:28px}main.s2 .opts .m{font-size:16px}main.s2 .opts.gr:has(>:nth-child(5)){grid-template-columns:repeat(3,1fr)}main.s2 .opts.gr:has(>:nth-child(5)) .m{font-size:14px}main.s2 .opts button:not(.m,.i){font-size:16px;min-height:44px;padding:4px 8px;margin-bottom:5px;box-shadow:0 5px 0 var(--bord)}main.s2 .opts .i .ic{width:54px;height:54px}
+main.s2 canvas.vu{width:min(100%,22vh)}main.s2 #ok,main.s2 #non{min-height:46px;padding:5px;font-size:19px}main.s2 #risque{font-size:17px!important}main.s2>div>.ic{width:50px;height:50px}main.s2 .dit{font-size:15px}
+main canvas:not(.vu){width:min(100%,100dvh - 330px);margin:0 auto}
+#pret,main>.centre~#ok{position:sticky;bottom:0;z-index:1}
 </style>
 </head>
 <body>
 <div id="deco"></div>
 <header id="tete" hidden><span id="bete"></span><span id="nom"></span><span id="score"></span></header>
 <div id="temps"></div>
+<div id="faire" role="status" hidden></div>
 <main id="m"></main>
 <div id="perdu" hidden>Connexion perdue, on réessaie…</div>
+<div id="arret" hidden><b>Pause</b></div>
 <script src="/commun.js"></script>
 <script>
 const m = $('#m');
@@ -114,7 +144,7 @@ async function post(url, d) {
   return r.json();
 }
 let moi = null;
-function centre(t, s = '') { m.innerHTML = `<div class="centre">${moi ? monstre(moi) : ''}<h1>${esc(t)}</h1><p>${esc(s)}</p></div>` }
+function centre(t, s = '', tv = false) { m.innerHTML = `<div class="centre">${tv ? icone('tv', 'tele') : moi ? monstre(moi) : ''}<h1>${esc(t)}</h1><p>${esc(s)}</p></div>` }
 
 function accueil() {
   if (essai !== null) { $('#tete').hidden = true; cle = 'accueil'; moi = null; habille('monstre', 360, 720); m.innerHTML = `<div class="centre">${logo('')}<h1>Ton téléphone</h1></div>`; return }
@@ -159,7 +189,7 @@ const vues = {
     $('#pret').onclick = () => { $('#pret').disabled = true; envoie(1) };
   },
   lance() {
-    m.innerHTML = `<div class="centre">${icone('jetons')}</div><button class="gros">Lance la roue !</button>`;
+    m.innerHTML = `<div class="centre">${icone('jetons')}</div><button class="gros">Lancer !</button>`;
     $('.gros').onclick = () => { $('.gros').disabled = true; envoie(1) };
   },
   bouton(v) {
@@ -167,21 +197,24 @@ const vues = {
     $('.rouge').onpointerdown = () => post('live', {vid: v.id, a: 1}).catch(() => {});
   },
   pas(v) {
-    m.innerHTML = `<div class="pas"><button aria-label="Gauche">G</button><button aria-label="Droite">D</button></div>`;
+    m.innerHTML = `<div class="piste"><i></i></div><div class="pas"><button aria-label="Gauche">◀</button><button aria-label="Droite">▶</button></div>`;
     const b = [...m.querySelectorAll('button')]; let n = 0, tour = 0, t0 = 0, bloque = 0, fini = false;
-    const montre = () => b.forEach((x, k) => x.classList.toggle('on', k === tour));
+    const F = ['◀', '▶'], montre = () => { b.forEach((x, k) => { x.classList.toggle('on', k === tour); x.classList.remove('oups'); x.textContent = F[k] }); $('.piste i').style.transform = `scaleX(${n / v.but})`; $('#faire').textContent = v.faire; $('#faire').classList.remove('oups') };
     montre(); minuteurs.push(setInterval(() => { if (n && !fini) post('live', {vid: v.id, a: n}).catch(() => {}) }, 300));
     b.forEach((x, k) => x.onpointerdown = () => {
       const t = performance.now(); if (fini || t < bloque) return;
       t0 ||= t;
-      if (k !== tour) { bloque = t + 700; navigator.vibrate?.(150); x.classList.add('stop'); dans(() => x.classList.remove('stop'), 700); return }
+      if (k !== tour) { // trébuche : bloqué un instant, et on dit pourquoi
+        bloque = t + 900; navigator.vibrate?.([120, 60, 120]); b.forEach(o => { o.classList.remove('on'); o.classList.add('oups'); o.textContent = '✕' });
+        $('#faire').textContent = `Tu trébuches ! C'était à ${tour ? 'droite' : 'gauche'}`; $('#faire').classList.add('oups'); post('live', {vid: v.id, a: -1}).catch(() => {}); dans(montre, 900); return
+      }
       n++; tour = 1 - tour; montre();
       if (n >= v.but) { fini = true; post('live', {vid: v.id, a: n}).catch(() => {}); envoie((t - t0) / 1000) }
     });
   },
   mise(v) {
     let c = null, mi = 100;
-    m.innerHTML = `<h1>Sur qui ?</h1><div class="opts gr">${v.options.map(o => `<button class="m" data-i="${o.i}" aria-pressed="false" style="background:${o.couleur}">${tete(o)}${esc(o.txt)}</button>`).join('')}</div>
+    m.innerHTML = `<h1>${esc(v.gage)}</h1><div class="opts gr">${v.options.map(o => `<button class="m" data-i="${o.i}" aria-pressed="false" style="background:${o.couleur}">${tete(o)}${esc(o.txt)}</button>`).join('')}</div>
       <div class="outils">${[50, 100, 200, 400].map(x => `<button data-m="${x}" aria-pressed="${x === 100}">${x}</button>`).join('')}</div>
       <p id="risque" style="text-align:center;min-height:1.3em;font-size:22px"></p><button id="ok" data-env disabled>Miser</button><button id="non" data-env>Me planquer, −50</button><p class="err" role="alert"></p>`;
     const dit = () => {
@@ -195,13 +228,27 @@ const vues = {
     $('#ok').onclick = () => { m.querySelectorAll('button').forEach(b => b.disabled = true); envoie({c, m: mi}) };
     $('#non').onclick = () => { m.querySelectorAll('button').forEach(b => b.disabled = true); envoie({c: null}) };
   },
-  attente: v => centre(v.txt),
-  secret: v => centre(v.txt, v.sous),
+  attente: v => centre(v.txt, /écran|prochain|fini|gagné/.test(v.txt) ? '' : "Regarde l'écran", !/fini|gagné/.test(v.txt)),
+  secret(v) {
+    m.innerHTML = `<div class="centre">${v.intro ? `<p>${esc(v.intro)}</p>` : ''}<h1>${esc(v.txt)}</h1><div class="dit">${esc(v.sous)}</div></div>${v.bouton ? `<button id="ok">${esc(v.bouton)}</button>` : ''}`;
+    if (v.bouton) $('#ok').onclick = () => { $('#ok').disabled = true; $('#ok').textContent = 'On attend les autres'; envoie(1) };
+  },
   salon(v) {
-    m.innerHTML = `<div class="centre">${monstre(moi)}<h1>C'est toi.</h1></div><button id="ouvre">Inventer une carte</button>
+    m.innerHTML = `<div class="centre"><div class="miroir"><div class="blee"></div>${['Chapeau', 'Visage', 'Couleur'].map((t, k) => `<button data-l="${k}" data-d="-1" aria-label="${t} précédent">◀</button><span>${t}</span><button data-l="${k}" data-d="1" aria-label="${t} suivant">▶</button>`).join('')}</div></div><button id="ouvre">Inventer une carte</button>
       <form hidden><div class="carte"><label><span id="ic"></span><select aria-label="Type de carte">${Object.entries(v.cats).map(([k, c]) => `<option value="${k}">${esc(c.nom)}</option>`).join('')}</select><svg class="fl" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="19" fill="#fff" stroke="#16102b" stroke-width="4"/><path d="M12 18l10 10 10-10" fill="none" stroke="#16102b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg></label>
       <textarea maxlength="300" aria-label="Ta carte"></textarea><p id="aide"></p></div>
       <button>Ajouter au jeu</button><p class="err" role="status"></p></form>`;
+    let libres = null; const noms = m.querySelectorAll('.miroir span');
+    const mire = () => { $('.blee').innerHTML = monstre(moi); $('#bete').innerHTML = monstre(moi); document.documentElement.style.setProperty('--moi', moi.couleur); noms[0].textContent = moi.deco[0] ? CHAPEAUX[moi.deco[0]][0] : 'Chapeau'; noms[1].textContent = moi.deco[1] ? VISAGES[moi.deco[1]][0] : 'Visage' };
+    const pare = async () => { mire(); ecrit('deco', JSON.stringify({deco: moi.deco, couleur: moi.couleur})); try { const r = await post('deco', {deco: moi.deco, couleur: moi.couleur}); if (r.libres) { libres = r.libres; if (moi.couleur !== r.couleur) { moi.couleur = r.couleur; mire() } } } catch {} };
+    mire();
+    if (essai === null) { let g = null; try { g = JSON.parse(lit('deco')) } catch {} if (g?.deco && String(g.deco) !== String(moi.deco) && !moi.deco[0] && !moi.deco[1]) moi = {...moi, ...g}; pare() }
+    $('.miroir').onclick = e => {
+      const b = e.target.closest('button'); if (!b) return; const l = +b.dataset.l, d = +b.dataset.d;
+      if (l < 2) { const n = [CHAPEAUX, VISAGES][l].length; moi.deco = moi.deco.map((x, k) => k === l ? (x + d + n) % n : x) }
+      else if (libres?.length) moi.couleur = libres[(libres.indexOf(moi.couleur) + d + libres.length) % libres.length];
+      pare();
+    };
     const f = $('form'), t = $('textarea'), dit = (x, ok) => { $('.err').textContent = x; $('.err').classList.toggle('ok', !!ok) };
     const choisi = () => { const c = v.cats[$('select').value]; t.placeholder = c.ex; $('#aide').textContent = c.aide; $('#ic').innerHTML = icone(c.ic) };
     $('select').onchange = choisi; choisi(); t.oninput = () => dit('');
@@ -216,15 +263,16 @@ const vues = {
     };
   },
   texte(v) {
-    m.innerHTML = `<h1>${esc(v.titre)}</h1>${v.dessin ? '<canvas width="800" height="800" style="width:min(100%,44vh);margin:0 auto"></canvas>' : ''}<form><textarea maxlength="${v.max}" placeholder="${esc(v.place)}" aria-label="Ta réponse"></textarea>
+    m.innerHTML = `${v.titre ? `<h1>${esc(v.titre)}</h1>` : ''}${v.dessin ? '<canvas class="vu" width="800" height="800"></canvas>' : ''}<form><textarea maxlength="${v.max}" placeholder="${esc(v.place)}" aria-label="Ta réponse"></textarea>
       <button data-env>Envoyer</button><p class="err" role="alert"></p></form>`;
     $('form').onsubmit = e => { e.preventDefault(); $('button').disabled = true; envoie($('textarea').value) };
     if (v.dessin) v.dessin.forEach(t => trace($('canvas').getContext('2d'), t));
     $('textarea').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('form').requestSubmit() } };
   },
   choix(v) {
-    m.innerHTML = `<h1>${esc(v.titre)}</h1><div class="opts ${v.options.some(o => o.couleur) ? 'gr' : ''}">${v.options.map((o, k) =>
+    m.innerHTML = `<h1>${esc(v.titre)}</h1>${v.sous ? `<div class="dit">${esc(v.sous)}</div>` : ''}${v.dessin ? '<canvas class="vu" width="800" height="800"></canvas>' : ''}<div class="opts ${v.options.some(o => o.couleur) ? 'gr' : ''}">${v.options.map((o, k) =>
       `<button ${o.non ? 'disabled' : 'data-env'} data-k="${k}" ${o.couleur ? `class="m" style="background:${o.couleur}"` : o.ic ? 'class="i"' : ''}>${o.couleur ? tete(o) : icone(o.ic)}<span>${esc(o.txt)}</span></button>`).join('')}</div><p class="err" role="alert"></p>`;
+    if (v.dessin) v.dessin.forEach(t => trace($('canvas').getContext('2d'), t));
     $('.opts').onclick = e => {
       const b = e.target.closest('button[data-env]'); if (!b || b.disabled) return;
       m.querySelectorAll('button').forEach(x => x.disabled = true); envoie(+b.dataset.k);
@@ -304,20 +352,28 @@ const vues = {
   },
 };
 
+function tasse() {
+  m.classList.remove('s1', 's2');
+  for (const c of ['s1', 's2']) if (m.scrollHeight > m.clientHeight + 2 && m.querySelector('form:not([hidden]) select') === null) m.classList.add(c);
+}
+document.fonts?.addEventListener('loadingdone', tasse);
 function affiche(d) {
   vue = d.vue; moi = d.moi; habille(vue.style, 360, 720);
   $('#tete').hidden = false;
   $('#nom').textContent = d.moi.nom; $('#score').textContent = String(d.moi.score).replace('-', '−');
-  if ($('#bete').dataset.i !== String(d.moi.i)) { $('#bete').dataset.i = d.moi.i; $('#bete').innerHTML = monstre(d.moi) }
+  const qui = d.moi.i + d.moi.couleur + d.moi.deco; if ($('#bete').dataset.i !== qui) { $('#bete').dataset.i = qui; $('#bete').innerHTML = monstre(d.moi) }
   document.documentElement.style.setProperty('--moi', d.moi.couleur);
-  const passif = ['attente', 'salon', 'secret'].includes(vue.type);
+  const passif = ['attente', 'salon'].includes(vue.type) || vue.type === 'secret' && !vue.bouton;
   const envoye = d.fini && !passif;
-  const k = vue.id + (envoye ? 'ok' : '');
+  const k = vue.id + (envoye && vue.type !== 'secret' ? 'ok' : '');
+  $('#arret').hidden = !d.pause;
   if (k !== cle) {
     cle = k; minuteurs.forEach(t => { clearTimeout(t); clearInterval(t) }); minuteurs = [];
     m.scrollTop = 0;
-    if (envoye) centre(vue.type === 'pret' ? 'Prêt !' : 'Envoyé !');
+    const f = $('#faire'); f.hidden = envoye || passif || !vue.faire; f.textContent = vue.faire || ''; f.className = ''; void f.offsetWidth; f.className = 'neuf';
+    if (envoye && vue.type !== 'secret') centre(vue.type === 'pret' ? 'Prêt !' : vue.type === 'choix' || vue.type === 'texte' || vue.type === 'dessin' || vue.type === 'mise' ? 'Envoyé !' : 'Fini !', 'On attend les autres');
     else { vues[vue.type](vue); ombre(m); if (!passif) navigator.vibrate?.(60) }
+    tasse();
   }
   clearTimeout(affiche.auto);
   const b = $('#temps');

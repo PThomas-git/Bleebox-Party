@@ -24,11 +24,40 @@ function dodo(i) {
     + `<g class="morve" style="transform-origin:${nx}px ${ny}px"><circle cx="${nx + 15}" cy="${ny + 4}" r="16" fill="#c9f56b" fill-opacity=".88" stroke="${N_}" stroke-width="3.5"/><path d="M${nx + 8} ${ny - 1}q3-6 9-6" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></g>`
     + z(84, 2, 13, 0) + z(98, -16, 17, 1) + z(86, -38, 21, 2);
 }
+/* ---------- accessoires : dessinés autour de (0,0), base du chapeau ou milieu des yeux ---------- */
+const CHAPEAUX = [['Rien', ''],
+  ['Fête', `<path d="M-20 4L2 -36L22 4Q0 12 -20 4Z" fill="#ff4fa3" ${TR}/><path d="M-11 -10L15 -9M-3 -24L9 -23" stroke="#ffe03a" stroke-width="5"/><circle cx="2" cy="-37" r="7" fill="#ffe03a" ${TR}/>`],
+  ['Haut-de-forme', `<path d="M-19 -36H19L16 2H-16Z" fill="#2a2140" ${TR}/><path d="M-17 -12H17V-3H-17Z" fill="#ff2f4e"/><path d="M-32 0H32V8H-32Z" fill="#2a2140" ${TR}/>`],
+  ['Casquette', `<path d="M-26 6Q-26 -24 0 -24T26 6Z" fill="#2f8cff" ${TR}/><path d="M12 -2H46Q48 8 38 8H12Z" fill="#ff8a1f" ${TR}/><circle cy="-25" r="4" fill="#ff8a1f" ${TR}/>`],
+  ['Père Noël', `<path d="M-24 2Q-14 -36 16 -32Q38 -28 38 -6Q26 -18 24 2Z" fill="#e3002b" ${TR}/><path d="M-28 -2H28V9H-28Z" fill="#fff" ${TR}/><circle cx="38" cy="-4" r="8" fill="#fff" ${TR}/>`],
+  ['Cow-boy', `<path d="M-46 -8Q-40 10 0 10T46 -8Q30 2 20 0H-20Q-30 2 -46 -8Z" fill="#c9702b" ${TR}/><path d="M-20 0Q-20 -30 -8 -28Q0 -22 8 -28Q20 -30 20 0Q0 6 -20 0Z" fill="#c9702b" ${TR}/><path d="M-19 -7Q0 0 19 -7" fill="none" stroke="#ffe03a" stroke-width="5"/>`],
+  ['Toque', `<path d="M-20 4V-10Q-38 -14 -30 -28Q-22 -38 -12 -30Q0 -44 12 -30Q24 -38 31 -27Q37 -13 20 -10V4Z" fill="#fff" ${TR}/><path d="M-19 -5H19" ${TR}/>`],
+  ['Lapin', `<path d="M-6 4Q-34 -12 -24 -36Q-6 -30 -4 2ZM6 4Q34 -12 24 -36Q6 -30 4 2Z" fill="#fff" ${TR}/><path d="M-11 -7Q-22 -18 -20 -27M11 -7Q22 -18 20 -27" fill="none" stroke="#ffb3d6" stroke-width="6" stroke-linecap="round"/>`],
+  ['Hélice', `<path d="M-24 6Q-24 -18 0 -18T24 6Z" fill="#ffe03a" ${TR}/><path d="M-8 6Q-8 -14 0 -18Q8 -14 8 6Z" fill="#ff5147"/><path d="M0 -18V-28" ${TR}/><path d="M0 -28Q-28 -40 -28 -28T0 -28Q28 -40 28 -28T0 -28Z" fill="#39c8ff" ${TR}/>`],
+  ['Canard', `<g transform="translate(-26 -40) scale(.32)"><path d="M8 62Q34 82 70 66Q88 60 86 40Q88 8 118 8T148 42Q148 58 138 66Q146 142 80 142Q20 142 8 62Z" fill="#ffe03a" stroke="#16102b" stroke-width="15" stroke-linejoin="round"/><path d="M142 34L172 42L144 56Z" fill="#ff8a1f" stroke="#16102b" stroke-width="12" stroke-linejoin="round"/><circle cx="118" cy="34" r="9" fill="#16102b"/></g>`],
+];
+const VISAGES = [['Rien', ''],
+  ['Moustache', `<path d="M0 -4Q-10 -14 -20 -5T-36 -6Q-32 9 -16 7Q-5 6 0 1Q5 6 16 7Q32 9 36 -6Q28 2 20 -5T0 -4Z" fill="#3a1f12" ${TR} style="stroke-width:3"/>`, 1],
+  ['Lunettes', `<circle cx="-17" r="14" fill="#fff" fill-opacity=".25" ${TR}/><circle cx="17" r="14" fill="#fff" fill-opacity=".25" ${TR}/><path d="M-3 -2Q0 -6 3 -2" fill="none" ${TR}/>`],
+  ['Cœurs', [-18, 18].map(x => `<path transform="translate(${x} 0)" d="M0 14C-22 -2 -14 -17 0 -7C14 -17 22 -2 0 14Z" fill="#ff2f6d" ${TR}/>`).join('') + `<path d="M-5 -4H5" ${TR}/>`],
+  ['Monocle', `<circle cx="17" r="15" fill="#d8f6ff" fill-opacity=".35" stroke="#c98a00" stroke-width="6"/><path d="M30 8Q38 24 32 40" fill="none" stroke="#c98a00" stroke-width="4"/>`],
+  ['Pirate', `<path d="M-44 -18L44 -6" ${TR}/><path d="M4 -13H32Q34 12 18 14Q4 12 4 -13Z" fill="#16102b" ${TR}/>`],
+  ['Clown', `<circle cy="-8" r="11" fill="#ff2f4e" ${TR}/><path d="M-5 -13Q-3 -16 1 -16" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`, 1],
+  ['Joues', `<g fill="#ff7a9c" fill-opacity=".85"><ellipse cx="-29" cy="-3" rx="9" ry="6"/><ellipse cx="29" cy="-3" rx="9" ry="6"/></g>`, 1],
+];
+/* par silhouette : sommet du crâne [x, y, échelle], milieu des yeux [x, y, échelle], dessous du nez [x, y] */
+const PORTE = [[[50, 17, .95], [50, 50, .98], [50, 74]], [[50, 17, .95], [50, 48, 1.1], [50, 79]], [[50, 27, 1], [50, 51, 1.15], [50, 72]], [[50, 22, 1.1], [50, 55, 1.1], [50, 81]], [[50, 20, .9], [51, 47, .82], [50, 72]], [[50, 24, .72], [51, 54, .74], [50, 75]]];
+function parure(j, roi) {
+  const [c = 0, v = 0] = j.deco || [], [T, Y, N] = PORTE[j.i % 6], C = CHAPEAUX[c], V = VISAGES[v]; let h = '';
+  if (V?.[1]) h += `<g transform="translate(${V[2] ? N[0] : Y[0]} ${V[2] ? N[1] : Y[1]}) scale(${Y[2]})">${V[1]}</g>`;
+  if (C?.[1] && !roi) h += `<g transform="translate(${T[0]} ${T[1]}) scale(${T[2]})">${C[1]}</g>`;
+  return h;
+}
 function monstre(j, o = {}) {
   const larmes = o.triste ? `<g fill="#7fe3ff" stroke="${N_}" stroke-width="4"><path d="M22 66q-9 14 0 19q9-5 0-19zM80 66q-9 14 0 19q9-5 0-19z"/></g>` : '';
   const cour = o.roi ? `<path d="M24 6L18 -24L36 -10L50 -32L64 -10L82 -24L76 6Z" fill="#ffd21f" ${TR}/>` : '';
   const cage = o.cage ? `<g fill="#d5deea" stroke="${N_}" stroke-width="4">${[0, 1, 2, 3, 4].map(i => `<rect x="${-9 + i * 27}" y="-14" width="8" height="136"/>`).join('')}<rect x="-16" y="-20" width="130" height="12"/><rect x="-16" y="114" width="130" height="12"/></g>` : '';
-  return `<svg class="mo"${o.dort ? ' data-dort' : ''} viewBox="${o.cage || o.roi ? '-20 -36 140 166' : '-2 -4 104 122'}" style="color:${j.couleur}" aria-hidden="true">${MONSTRES[j.i % 6]}${o.dort ? dodo(j.i) : larmes}${cour}${cage}</svg>`;
+  return `<svg class="mo"${o.dort ? ' data-dort' : ''} viewBox="${o.cage || o.roi ? '-20 -36 140 166' : j.deco?.[0] ? '-2 -26 104 144' : '-2 -4 104 122'}" style="color:${j.couleur}" aria-hidden="true">${MONSTRES[j.i % 6]}${o.dort ? dodo(j.i) : larmes}${parure(j, o.roi)}${cour}${cage}</svg>`;
 }
 
 /* ---------- logo : dessiné au trait, donc le même sans internet ---------- */
@@ -83,6 +112,10 @@ Object.assign(IC, {
   choix: `<rect x="-60" y="-44" width="120" height="38" rx="10" fill="#1fae57" ${TR}/><rect x="-60" y="6" width="120" height="38" rx="10" fill="#ff2f4e" ${TR}/>${MOT('BOSNIE', -17, '#fff')}${MOT('PAS BOSNIE', 32, '#fff', 17)}`,
   points: `<circle r="46" fill="#ffd21f" ${TR}/><circle r="34" fill="none" stroke="#c98a00" stroke-width="5"/>${MOT('+', 20, N_, 60)}`,
   boum: `<path d="${ECLAT}" fill="#ff8a1f" ${TR}/>${MOT('BOUM', 8, N_, 23)}`,
+  pouce: `<path d="M-54 -8H-30V44H-54Z" fill="#2456d6" ${TR}/><path d="M-30 -4L-10 -24V-50Q-2 -60 8 -50V-18H38Q50 -16 46 -4L38 34Q34 44 24 44H-30Z" fill="#ffd9b8" ${TR}/>`,
+  pasbon: `<g transform="rotate(180)"><path d="M54 -8H30V44H54Z" fill="#ff2f4e" ${TR}/><path d="M30 -4L10 -24V-50Q2 -60 -8 -50V-18H-38Q-50 -16 -46 -4L-38 34Q-34 44 -24 44H30Z" fill="#ffd9b8" ${TR}/></g>`,
+  tv: `<path d="M-18 -66L0 -46L18 -66" fill="none" ${TR}/><rect x="-60" y="-46" width="120" height="84" rx="14" fill="#ff8a1f" ${TR}/><rect x="-48" y="-35" width="96" height="62" rx="8" fill="#d8f6ff" ${TR}/><circle cx="-18" cy="-6" r="13" fill="#fff" ${TR}/><circle cx="18" cy="-6" r="13" fill="#fff" ${TR}/><circle cx="-18" cy="-1" r="5" fill="${N_}"/><circle cx="18" cy="-1" r="5" fill="${N_}"/><path d="M-30 38L-38 54M30 38L38 54" ${TR}/>`,
+  tel: `<g transform="rotate(8)"><rect x="-32" y="-62" width="64" height="120" rx="13" fill="${N_}" stroke="#fff" stroke-width="6"/><rect x="-23" y="-49" width="46" height="84" rx="4" fill="#ffd84a"/><circle cy="46" r="5" fill="#fff"/></g>`,
   groupe: PETIT(1, '#ff8a1f', -64, -30, .6) + PETIT(4, '#2ee07a', 4, -30, .6) + PETIT(0, '#ff4fa3', -36, -22, .72),
   cage: `<g transform="translate(-42 -48) scale(.84)">${monstre({i: 2, couleur: '#9b70ff'}, {cage: true}).replace(/^<svg[^>]*>|<\/svg>$/g, '').replace(/currentColor/g, '#9b70ff')}</g>`,
   cartes: [[-26, -12, '#c6ff3d'], [26, 12, '#5b2bd6'], [0, 0, '#c6ff3d']].map(([x, r, c]) => `<g transform="translate(${x} 0) rotate(${r})"><rect x="-28" y="-46" width="56" height="92" rx="8" fill="${c}" ${TR}/>${c === '#c6ff3d' ? `<g transform="scale(.38)">${DIABLE}</g>` : ''}</g>`).join(''),

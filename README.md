@@ -30,6 +30,13 @@ Si les téléphones ne trouvent pas le PC :
 - **11 manches** : Le Bluff, Qui de nous, Dessin pourri, Je n'ai jamais, Punchlines, L'Imposteur, Les Enchères de la honte, Red Flag, Le Tribunal, Qui a écrit ça ?, Téléphone dessiné
 - **10 mini-jeux** : Fais sauter le bouchon, Réflexe, Patate chaude, Chrono aveugle, Le Traître, Tu préfères, Bosnie ou pas Bosnie, Le Sniper, Course de Blees, Le Bouton interdit
 
+## Pendant la partie
+
+- **Menu** (bouton à trois barres ou touche P) : ajouter ou enlever des manches, couper les gages ou l'alcool, sauter un jeu, retirer un joueur endormi, finir tout de suite et voir le podium.
+- **Mi-temps** : dès 4 manches, le groupe vote pour raccourcir, allonger ou finir.
+- **Gages** : quand quelqu'un dit « C'est fait ! », les autres votent. Validé : +100. Raté : −50. Dégonflé : −100.
+- **Blees** : dans le salon, chacun choisit chapeau, visage et couleur sur son téléphone.
+
 ## Les cartes
 
 Le bouton **Cartes** ouvre les profils. « Par défaut », c'est le jeu tel quel. Un profil à toi garde tes cartes et tout ce que tu as coupé : thèmes, jeux, cartes une par une. Il s'exporte et s'importe en un fichier texte :
@@ -57,4 +64,4 @@ serait le pire parent ?
 
 Le bouton **Mode test** lance n'importe quel jeu avec trois Bleebots. La télé et ton téléphone sont côte à côte dans la même page.
 
-Touches de l'écran : Espace passe, P met en pause, M coupe la musique, S coupe les bruitages.
+Touches de l'écran : Espace passe, P ouvre le menu, F met en plein écran, M coupe la musique, S coupe les bruitages.
