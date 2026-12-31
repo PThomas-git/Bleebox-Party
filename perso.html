@@ -37,7 +37,7 @@ nav{display:flex;flex-direction:column;gap:2px;overflow:auto;min-height:0;paddin
 nav button{display:flex;align-items:center;gap:8px;text-align:left;flex:none;font-size:17px;border:0;box-shadow:none;background:none;color:#fff;border-radius:12px 0 0 12px;padding:3px 12px}
 nav .ic,.b .ic{padding:2px;border-radius:7px;width:30px;height:30px;background:#ffd84a}
 nav button:nth-child(5n+1) .ic{background:#ffd84a}nav button:nth-child(5n+2) .ic{background:#8fe3ff}nav button:nth-child(5n+3) .ic{background:#ffb3d6}nav button:nth-child(5n+4) .ic{background:#a9f0b5}nav button:nth-child(5n) .ic{background:#d9c8ff}
-.b:nth-child(5n+1) .ic{background:#ffd84a}.b:nth-child(5n+2) .ic{background:#8fe3ff}.b:nth-child(5n+3) .ic{background:#ffb3d6}.b:nth-child(5n+4) .ic{background:#a9f0b5}.b:nth-child(5n) .ic{background:#d9c8ff}
+.b:nth-child(5n+1) .ic{background:#ffd84a}.b:nth-child(5n+2) .ic{background:#8fe3ff}.b:nth-child(5n+3) .ic{background:#ffb3d6}.b:nth-child(5n+4) .ic{background:#a9f0b5}.b:nth-child(5n) .ic{background:#d9c8ff}.b:nth-child(6) .ic{background:#ffb27a}
 .b,nav button{text-shadow:0 .07em .1em #000c,0 0 .3em #0009}nav button[aria-current=true]{text-shadow:none}
 nav button:active{transform:none}
 nav button[aria-current=true]{background:#fff;color:var(--n)}
@@ -50,6 +50,10 @@ nav i.zero{opacity:1;background:#d40029;color:#fff;border-radius:99px;padding:0 
 .c:hover{background:#eaf7ff}
 .c span{flex:1;min-width:0}
 .c small{background:#dfe6ee;border-radius:7px;padding:1px 7px;font-size:13px;flex:none}
+.c small.t{color:var(--n);font:400 14px/1.35 'Lilita One',system-ui,sans-serif}
+.c small.t.non{background:#fff!important;box-shadow:inset 0 0 0 2px #d40029;color:#d40029;text-decoration:line-through}
+.c small.garde{background:#1fae57;color:#fff;font:400 14px/1.35 'Lilita One',system-ui,sans-serif}
+.g i,.b i{font-style:normal;font-size:15px;opacity:.75}.g i{margin-left:auto}
 .c small.e{background:#d40029;color:#fff}
 .c:has(input:not(:checked)) span{opacity:.45;text-decoration:line-through}
 .int{appearance:none;width:38px;height:22px;border-radius:99px;background:#9aa7b5;border:3px solid var(--n);position:relative;flex:none;margin:0;cursor:pointer}
@@ -78,6 +82,7 @@ textarea{flex:1;min-height:120px;width:100%;resize:none;border:2px solid var(--n
 </section>
 <script src="/commun.js"></script>
 <script>
+const TEINTES = ['#ffd84a', '#8fe3ff', '#ffb3d6', '#a9f0b5', '#d9c8ff', '#ffb27a']; // les mêmes que les icônes de la barre des thèmes
 let D, k = 'qui', minuteur, file = Promise.resolve(), sale = false;
 const decor = () => habille('monstre', innerWidth, innerHeight), dit = (t, non = false) => { $('#etat').textContent = t; $('#etat').className = non ? 'non' : '' };
 const demande = async d => { const r = await (await fetch('/api/cartes', d && {method: 'POST', body: JSON.stringify(d)})).json(); if (r.erreur) throw Error(r.erreur); return r };
@@ -87,7 +92,7 @@ const fais = d => file = file.then(async () => { try { const r = await demande(d
 function dessine() {
   const y = $('#liste').scrollTop;
   $('#logo').innerHTML = logo(D.sous); if (document.activeElement !== $('#sous')) $('#sous').value = D.sous;
-  $('#themes').innerHTML = Object.entries(D.themes).map(([c, x]) => `<label class="b"><input type="checkbox" class="int" data-theme="${c}" ${x.off ? '' : 'checked'}>${icone(x.ic)}${esc(x.nom)}</label>`).join('');
+  $('#themes').innerHTML = Object.entries(D.themes).map(([c, x]) => `<label class="b"><input type="checkbox" class="int" data-theme="${c}" ${x.off ? '' : 'checked'}>${icone(x.ic)}${esc(x.nom)}<i>${D.cats[k].base.filter(b => b.t.includes(c)).length}</i></label>`).join('');
   $('#profil').innerHTML = ['', ...D.profils].map(n => `<option ${n === D.profil ? 'selected' : ''}>${esc(n || 'Par défaut')}</option>`).join('');
   $('.perso').hidden = !D.profil;
   $('#nav').innerHTML = Object.entries(D.cats).map(([c, x]) => `<button data-k="${c}" aria-current="${c === k}">${icone(x.ic)}${esc(x.nom)}<i class="${x.n ? '' : 'zero'}">${x.n}</i></button>`).join('');
@@ -97,9 +102,9 @@ function dessine() {
   let h = '';
   if (D.lignes[k].length) h += `<div class="g">Tes cartes</div>` + D.lignes[k].map(x => rang(x.l, !x.e && !off.has(x.l), x.e, rate(x))).join('');
   if (J.lignes[k].length) h += `<label class="g"><input type="checkbox" class="int" data-joueurs ${J.off ? '' : 'checked'}>Cartes des joueurs</label>` + J.lignes[k].map(x => rang(x.l, !x.e && !J.off && !sans.has(x.l), x.e || J.off, rate(x), 1)).join('');
-  h += `<label class="g"><input type="checkbox" class="int" data-base ${bOff ? '' : 'checked'}>Cartes du jeu</label>` + D.cats[k].base.map(x => {
-    const t = x.t.filter(t => D.themes[t].off);
-    return rang(x.l, !bOff && !t.length && !off.has(x.l), bOff || t.length, t.map(t => `<small>${esc(D.themes[t].nom)}</small>`).join(''));
+  h += `<label class="g"><input type="checkbox" class="int" data-base ${bOff ? '' : 'checked'}>Cartes du jeu<i>${D.cats[k].base.filter(x => x.oui).length} sur ${D.cats[k].base.length}</i></label>` + D.cats[k].base.map(x => {
+    const garde = x.oui && (bOff || x.t.some(t => D.themes[t].off)), T = Object.keys(D.themes);
+    return rang(x.l, x.oui, false, (garde ? '<small class="garde">Gardée</small>' : '') + x.t.map(t => `<small class="t ${D.themes[t].off ? 'non' : ''}" style="background:${TEINTES[T.indexOf(t)]}">${esc(D.themes[t].nom)}</small>`).join(''));
   }).join('');
   $('#liste').innerHTML = h; $('#liste').scrollTop = y;
   document.querySelectorAll('[data-l]').forEach((b, i) => b.ligne = textes[i]); // le texte exact, pas celui embelli par esc()

@@ -39,12 +39,12 @@ CATS = {  # clé : (nom, dessin, aide, exemple)
 }
 THEMES = {  # clé : (nom, dessin, mots qui classent une carte du jeu dans ce thème)
     "sexe": ("Sexe", "bouche", r"sex|couch|nude|orgasm|jou(ir|ie|iss)|porno|pénis|clitoris|accouch|film x|onlyfans|plan (cul|à trois)|partouz|érecti|"
-             r"capote|lubrifi|strip|masturb|crush|tinder|fétiche|conquête|partenaires|coquin|simule|l'amour|au lit|en plein acte|orgie|naturiste|"
+             r"capote|lubrifi|strip|masturb|crush|tinder|fétiche|conquête|partenaires|coquin|simule|l'amour|(?<!pèterait )au lit|en plein acte|orgie|naturiste|"
              r"nécrophil|téton|érotique|gynéco|fais une danse sexy|rencard|embrass|mate sous|position préférée|sensuel|coup de l'année"),
     "alcool": ("Alcool", "bouchon", r"gorgée|\bboi[ts]\b|\bbu de|bière|alcool|trinqu|bourré|barman|tournée|gueule de bois|champagne|tequila|vomi|gnôle"),
-    "crade": ("Crade", "nez", r"vomi|pipi|merde|crotte|pèter|pété|pèterait|roter|slip|lécher|intestin|brosse à dents|kebab|chaussettes|aisselle"),
+    "crade": ("Crade", "nez", r"vomi|pipi|merde|crotte|pèter|pété|pèterait|roter|slip|lécher|intestin|brosse à dents|kebab|chaussettes|\baisselle|chier|hémorroïde|\bpet\b|caleçon"),
     "bosnie": ("Bosnie", "bosnie", r"bosnie|balkans|slobodan|mostar"),
-    "etudes": ("Études", "lettre", r"étudiant|\bfac\b|\bprof\b|master|licence|partiel|crous|diplôme|examen|stage"),
+    "etudes": ("Études", "lettre", r"étudiant|\bfac\b|\bprof\b(?! de sport)|master|licence|partiel|crous|diplôme|examen|stage"),
     "ex": ("Ex et couples", "lettre", r"\bex\b|célibataire|rupture|larguer|ghost|mariage|marierait|rencard|stalk"),
 }
 DEBUTS = {"qui": r"^qui de nous\W*", "jamais": r"^je n.ai jamais\W*", "charge": r"^(\S+ )?est accusé\S*\s+"}
@@ -113,17 +113,24 @@ BASE = _base()
 
 def vide():
     """Un profil neuf : aucune carte perso, toutes les cartes du jeu allumées."""
-    return {"txt": {c: "" for c in CATS}, "themes_off": [], "base_off": [], "off": {}}
+    return {"txt": {c: "" for c in CATS}, "themes_off": [], "base_off": [], "off": {}, "on": {}}  # on : gardées malgré un thème ou un jeu coupé
 
 
 def copie(p):
     return {"txt": dict(p["txt"]), "themes_off": list(p["themes_off"]), "base_off": list(p["base_off"]),
-            "off": {k: list(l) for k, l in p["off"].items()}}
+            "off": {k: list(l) for k, l in p["off"].items()}, "on": {k: list(l) for k, l in p["on"].items()}}
+
+
+def allumee(p, k, l, themes):
+    """Une carte du jeu est-elle jouée dans ce profil ?"""
+    if l in p["off"].get(k, []):
+        return False
+    return l in p["on"].get(k, []) or not (k in p["base_off"] or set(themes) & set(p["themes_off"]))
 
 
 def analyse(txt):
     """Texte d'un profil -> cartes perso et tout ce qui y est coupé."""
-    p, k, sans = vide(), None, False
+    p, k, sans, avec = vide(), None, False, False
     d = {c: [] for c in CATS}
     titres = {norm(v[0]): c for c, v in CATS.items()}
     themes = {norm(v[0]): t for t, v in THEMES.items()}
@@ -131,16 +138,19 @@ def analyse(txt):
         t = re.match(TITRE, l, re.I)
         if t:
             nom, deux, reste = t.group(1).partition(":")
-            sans = norm(nom) == "sans"
+            sans, avec = norm(nom) == "sans", norm(nom) == "avec"
             if sans and norm(reste) in ("themes", "jeux"):
                 k = norm(reste)
-            elif sans or not deux:
-                k = titres.get(norm(reste if sans else nom))
+            elif sans or avec or not deux:
+                k = titres.get(norm(reste if sans or avec else nom))
                 if k and t.group(2):
                     p["base_off"].append(k)
         elif k and not l.lstrip().startswith("#"):
             x = " ".join(l.split())
-            if not sans:
+            if avec:
+                if x:
+                    p["on"].setdefault(k, []).append(x)
+            elif not sans:
                 d[k].append(l)
             elif k == "themes":
                 if norm(x) in themes:
@@ -155,7 +165,7 @@ def analyse(txt):
 
 
 def en_texte(nom, p):
-    t = ["# %s : une carte par ligne. Les parties [Sans : …] sont ce que ce profil coupe." % nom]
+    t = ["# %s : une carte par ligne. Les parties [Sans : …] sont ce que ce profil coupe, [Avec : …] ce qu'il garde quand même." % nom]
     for c, v in CATS.items():
         ls = [l for l in p["txt"][c].splitlines() if l.strip() and not re.match(TITRE, l, re.I)]
         if ls:
@@ -167,6 +177,8 @@ def en_texte(nom, p):
     for c, v in CATS.items():
         if p["off"].get(c):
             t += ["", "[Sans : %s]" % v[0]] + p["off"][c]
+        if p["on"].get(c):
+            t += ["", "[Avec : %s]" % v[0]] + p["on"][c]
     return "\n".join(t) + "\n"
 
 
@@ -282,8 +294,8 @@ class Cartes:
     def jouables(self, k):
         """(cartes du jeu, cartes perso et cartes des joueurs) encore allumées."""
         p = self.actif()
-        off, toff = set(p["off"].get(k, [])), set(p["themes_off"])
-        base = [] if k in p["base_off"] else [carte(k, l) for l, t in BASE[k] if l not in off and not toff & set(t)]
+        off = set(p["off"].get(k, []))
+        base = [carte(k, l) for l, t in BASE[k] if allumee(p, k, l, t)]
         lots = [(p, off)]
         if not self.r["joueurs_off"]:
             lots.append((self.des_joueurs, set(self.r["joueurs_sans"].get(k, []))))
@@ -303,7 +315,7 @@ class Cartes:
         return {
             "sous": self.r["sous"], "profil": self.r["profil"], "profils": list(self.profils),
             "cats": {k: {"nom": v[0], "ic": v[1], "aide": v[2], "ex": v[3], "n": sum(map(len, self.jouables(k))),
-                         "base": [{"l": l, "t": t} for l, t in BASE[k]]} for k, v in CATS.items()},
+                         "base": [{"l": l, "t": t, "oui": allumee(p, k, l, t)} for l, t in BASE[k]]} for k, v in CATS.items()},
             "themes": {k: {"nom": v[0], "ic": v[1], "off": k in p["themes_off"]} for k, v in THEMES.items()},
             "txt": p["txt"], "lignes": vues(p), "off": p["off"], "base_off": p["base_off"],
             "joueurs": {"off": self.r["joueurs_off"], "lignes": vues(self.des_joueurs), "sans": self.r["joueurs_sans"]}}
@@ -346,10 +358,19 @@ class Cartes:
             if a == "ecrit":
                 p["txt"][k] = str(d["txt"])
             elif a == "carte":
-                p["off"][k] = bascule(p["off"].get(k, []), " ".join(str(d["l"]).split()), d["off"])
+                l = " ".join(str(d["l"]).split())
+                p["off"][k] = bascule(p["off"].get(k, []), l, d["off"])
+                p["on"][k] = [x for x in p["on"].get(k, []) if x != l]
+                t = dict(BASE[k]).get(l)
+                if not d["off"] and t is not None and not allumee(p, k, l, t):  # son thème ou son jeu est coupé : on la garde quand même
+                    p["on"][k].append(l)
             else:
                 ou = "themes_off" if a == "theme" else "base_off"
                 p[ou] = bascule(p[ou], k, d["off"])
+                if d["off"]:  # couper, c'est tout couper : on rallume ensuite les cartes voulues
+                    for c in p["on"]:
+                        themes = dict(BASE[c])
+                        p["on"][c] = [l for l in p["on"][c] if (k not in themes.get(l, []) if a == "theme" else c != k)]
             self.sauve(n, p)
             if "cree" not in out:
                 return out

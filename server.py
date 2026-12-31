@@ -134,6 +134,8 @@ class Partie:
         with cond:
             lots = {k: self.cartes.jouables(k) for k in cartes.CATS}
             g, a = lots["gage"], lots["gage_alcool"]
+            if not self.cartes.theme("alcool"):  # gages d'alcool gardés un par un : ils se jouent avec les autres
+                lots["gage"] = (g[0] + a[0], g[1])
             lots["gage_alcool"] = (g[0] + a[0], g[1] + [x for x in a[1] if x not in g[1]])
             for k, (base, miennes) in lots.items():
                 self.p[k].charge(base, miennes)
@@ -151,7 +153,7 @@ class Partie:
                   "imposteur": "imposteur", "tribunal": "charge", "confession": "aveu", "encheres": "gage", "prefere": "prefere", "bosnie": "ville"}
         if jeu == "bouchon":
             return self.cartes.theme("alcool")
-        if jeu == "bosnie" and not self.cartes.theme("bosnie") and not self.p["ville"].miennes:
+        if jeu == "bosnie" and not self.cartes.theme("bosnie") and self.vide("ville"):
             return False
         return jeu not in besoin or not self.vide(besoin[jeu])
 
@@ -1183,19 +1185,20 @@ class Partie:
         self.titre("Bosnie ou pas Bosnie", "", "voyage", "bosnie", True)
         js = self.actifs()
         bon, temps = {j: 0 for j in js}, {j: 0 for j in js}
-        for n in range(6):
+        nb = min(6, max(1, len(self.p["ville"].items) + len(self.p["ville"].miennes)))
+        for n in range(nb):
             ville, oui, ou = self.tire("ville")
-            self.montre("ville", nom=ville, num="%d/6" % (n + 1))
+            self.montre("ville", nom=ville, num="%d/%d" % (n + 1, nb))
             t0 = time.time()
             r = self.collecte({j: self.v_choix(ville, ["Bosnie", "Pas Bosnie"]) for j in js}, 7, faire="Cette ville est en Bosnie ?")
             justes = [j for j, a in r.items() if (a == 0) == oui]
             for j in justes:
                 bon[j] += 1
                 temps[j] += min(7, j.quand - t0)
-            self.montre("ville", nom=ville, ok=oui, ou=ou, num="%d/6" % (n + 1))
+            self.montre("ville", nom=ville, ok=oui, ou=ou, num="%d/%d" % (n + 1, nb))
             self.dors(3)
         return self.classement("Géographes des Balkans", {j: bon[j] - temps[j] / 1000 for j in js},
-                               lambda v: "%d/6" % round(v + .02), False, js)
+                               lambda v: "%d/%d" % (round(v + .02), nb), False, js)
 
     def m_sniper(self):
         self.titre("Le Sniper", "Le plus visé perd. Le gilet coûte 50, mais il renvoie les balles.", "polar", "sniper", True)

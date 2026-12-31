@@ -58,6 +58,8 @@ Alcool
 serait le pire parent ?
 ```
 
+Chaque carte affiche son thème. Quand tu coupes un thème ou toutes les cartes d'un jeu, tu peux rallumer celles que tu veux garder : elles vont dans une partie `[Avec : Qui de nous]`.
+
 `{A}` devient le prénom d'un joueur au hasard. Les cartes envoyées depuis les téléphones s'ajoutent à tous les profils. Tes profils vivent dans `cartes/`, un dossier que les mises à jour ne touchent jamais.
 
 ## Mode test
