@@ -14,11 +14,21 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0)
 const N_ = '#16102b', TR = `stroke="${N_}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"`;
 
 /* ---------- les Blees : un par joueur ---------- */
+/* sommeil : paupières [x, y, rayon], puis la narine et le coin de la bouche */
+const SOMMEIL = [[[[34, 50, 13], [66, 50, 13]], [50, 66], [63, 88]], [[[50, 48, 21]], [52, 74], [66, 87]], [[[28, 54, 10], [50, 44, 12], [72, 54, 10]], [50, 64], [59, 84]],
+  [[], [52, 72], [66, 88]], [[[39, 46, 10], [62, 46, 14]], [50, 64], [63, 90]], [[[40, 54, 11], [62, 54, 11]], [51, 68], [60, 81]]];
+function dodo(i) {
+  const [yeux, [nx, ny], [bx, by]] = SOMMEIL[i % 6], z = (x, y, t, k) => `<path class="zz" style="animation-delay:${k * .93}s" d="M${x} ${y}h${t}l${-t} ${t}h${t}" fill="none" stroke="#16102b" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path class="zz" style="animation-delay:${k * .93}s" d="M${x} ${y}h${t}l${-t} ${t}h${t}" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`;
+  return yeux.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="currentColor" stroke="${N_}" stroke-width="5"/><path d="M${x - r} ${y + 1}Q${x} ${y + r * .9} ${x + r} ${y + 1}" fill="none" ${TR}/>`).join('')
+    + `<path class="bave" style="transform-origin:${bx}px ${by}px" d="M${bx - 4} ${by}h8v17a6 6 0 1 1-8 0z" fill="#9be8ff" stroke="${N_}" stroke-width="3.5" stroke-linejoin="round"/>`
+    + `<g class="morve" style="transform-origin:${nx}px ${ny}px"><circle cx="${nx + 15}" cy="${ny + 4}" r="16" fill="#c9f56b" fill-opacity=".88" stroke="${N_}" stroke-width="3.5"/><path d="M${nx + 8} ${ny - 1}q3-6 9-6" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></g>`
+    + z(84, 2, 13, 0) + z(98, -16, 17, 1) + z(86, -38, 21, 2);
+}
 function monstre(j, o = {}) {
   const larmes = o.triste ? `<g fill="#7fe3ff" stroke="${N_}" stroke-width="4"><path d="M22 66q-9 14 0 19q9-5 0-19zM80 66q-9 14 0 19q9-5 0-19z"/></g>` : '';
   const cour = o.roi ? `<path d="M24 6L18 -24L36 -10L50 -32L64 -10L82 -24L76 6Z" fill="#ffd21f" ${TR}/>` : '';
   const cage = o.cage ? `<g fill="#d5deea" stroke="${N_}" stroke-width="4">${[0, 1, 2, 3, 4].map(i => `<rect x="${-9 + i * 27}" y="-14" width="8" height="136"/>`).join('')}<rect x="-16" y="-20" width="130" height="12"/><rect x="-16" y="114" width="130" height="12"/></g>` : '';
-  return `<svg class="mo" viewBox="${o.cage || o.roi ? '-20 -36 140 166' : '-2 -4 104 122'}" style="color:${j.couleur}" aria-hidden="true">${MONSTRES[j.i % 6]}${larmes}${cour}${cage}</svg>`;
+  return `<svg class="mo"${o.dort ? ' data-dort' : ''} viewBox="${o.cage || o.roi ? '-20 -36 140 166' : '-2 -4 104 122'}" style="color:${j.couleur}" aria-hidden="true">${MONSTRES[j.i % 6]}${o.dort ? dodo(j.i) : larmes}${cour}${cage}</svg>`;
 }
 
 /* ---------- logo : dessiné au trait, donc le même sans internet ---------- */

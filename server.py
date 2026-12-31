@@ -26,6 +26,8 @@ VITESSE = float(os.environ.get("VITESSE", "1"))  # > 1 accélère les temps (tes
 COULEURS = ["#ff4fa3", "#ff8a1f", "#9b70ff", "#ffe03a", "#2ee07a", "#ff5147",
             "#19c8f0", "#c8f04a", "#ffb3da", "#c99a6a"]
 MAX_JOUEURS = len(COULEURS)
+DODO = 10  # secondes sans nouvelles d'un téléphone avant que son Blee s'endorme
+PATIENCE = 30  # secondes pendant lesquelles une question attend un joueur endormi
 CATS_TEL = {k: {"nom": v[0], "ic": v[1], "aide": v[2], "ex": v[3]} for k, v in cartes.CATS.items()}
 
 cond = threading.Condition()
@@ -64,22 +66,32 @@ class Joueur:
         self.pid, self.i, self.nom = pid, i, nom
         self.couleur = COULEURS[i]
         self.score, self.gain = 0, 0
-        self.vu = time.time()
+        self.vire = False
+        self.revient()
         self.vue, self.fini, self.rep, self.check = {}, True, None, None
         self.quand = 0
         self.stats = {}
         self.bot, self.bvue, self.bt, self.bn = False, None, 0, 0  # faux joueur du mode test
 
     @property
+    def dort(self):
+        """Téléphone fermé, verrouillé ou hors du Wi-Fi."""
+        return self.vire or not self.bot and (self.parti or time.time() - self.vu > DODO)
+
+    @property
     def la(self):
-        return self.bot or time.time() - self.vu < 30
+        """Le jeu compte sur lui : réveillé, ou endormi depuis peu."""
+        return not self.vire and (not self.dort or self.patience > 0)
+
+    def revient(self):
+        self.vu, self.parti, self.patience = time.time(), False, PATIENCE
 
     def id(self):
         return {"i": self.i, "txt": self.nom, "nom": self.nom, "couleur": self.couleur}
 
     def pub(self):
         return {"i": self.i, "nom": self.nom, "couleur": self.couleur, "score": self.score,
-                "gain": self.gain, "la": self.la, "fini": self.fini}
+                "gain": self.gain, "dort": bool(self.dort), "fini": self.fini}
 
     def stat(self, k, n=1):
         self.stats[k] = self.stats.get(k, 0) + n
@@ -90,6 +102,7 @@ class Partie:
         self.version = 1
         self.compteur = 0
         self.joueurs = {}
+        self.sortis = {}  # retirés en pleine partie : ils peuvent revenir avec leurs points
         self.ecran, self.data = {}, {}
         self.fin, self.duree = None, None
         self.pause, self.passe, self.stop, self.depart = False, False, False, None
@@ -149,9 +162,14 @@ class Partie:
                         b.bot = True
 
     def robots(self):
+        dodo = None
         while True:
             time.sleep(.12)
             with cond:
+                d = [j.i for j in self.joueurs.values() if j.dort]
+                if d != dodo:  # quelqu'un s'endort ou se réveille : l'écran doit le savoir
+                    dodo = d
+                    self.bump()
                 if self.test and self.en_jeu and not self.pause:
                     for j in list(self.joueurs.values()):
                         if (j.bot or (self.auto and j is self.toi)) and not j.fini:
@@ -208,6 +226,25 @@ class Partie:
         with cond:
             return [j for j in self.joueurs.values() if j.la]
 
+    @staticmethod
+    def prets(js, mini=1):
+        """Les réveillés, pour les rôles où un absent bloquerait tout le monde."""
+        eveilles = [j for j in js if not j.dort]
+        return eveilles if len(eveilles) >= mini else list(js)
+
+    def patiente(self, js):
+        """Test pour boucle() : vrai quand tous ont fini. Un endormi n'est attendu qu'un moment."""
+        avant = [time.time()]
+
+        def test():
+            now = time.time()
+            dt, avant[0] = now - avant[0], now
+            for j in js:
+                if j.dort and not j.fini and not self.pause:
+                    j.patience -= dt * self.vitesse
+            return all(j.fini or not j.la for j in js)
+        return test
+
     def montre(self, type_, **kw):
         with cond:
             self.ecran = dict(kw, id=self.nid(), type=type_, style=self.style)
@@ -253,14 +290,14 @@ class Partie:
     def dors(self, secs):
         self.boucle(secs, lambda: False)
 
-    def collecte(self, vues, secs, attente="Regarde l'écran"):
+    def collecte(self, vues, secs, attente="Regarde l'écran", test=None):
         """vues : {joueur: (vue, check)}. Renvoie {joueur: réponse}."""
         self.attente(attente, sauf=vues)
         with cond:
             for j, (v, check) in vues.items():
                 self.vue(j, v, check)
             self.bump()
-        self.boucle(secs, lambda: all(j.fini or not j.la for j in vues))
+        self.boucle(secs, test or self.patiente(vues))
         with cond:
             rep = {j: j.rep for j in vues if j.rep is not None}
         self.attente()
@@ -337,8 +374,10 @@ class Partie:
             for j in js:
                 self.vue(j, {"type": "pret", "nom": nom, "etapes": etapes, "gage": gage}, lambda a: 1)
             self.bump()
-        # part quand tous les présents sont prêts (3 minimum), ou avec Espace
-        self.boucle(7200, lambda: sum(j.fini for j in js) >= max(1, min(3, len(js))) and all(j.fini or not j.la for j in js), cache=True)
+        # part quand tous les présents sont prêts, ou avec Espace
+        tous = self.patiente(js)
+        self.boucle(7200, lambda: tous() and (any(j.fini for j in js) or not any(j.la for j in js)), cache=True)
+        self.attends_monde()
         self.attente("C'est parti !")
 
     def scores(self):
@@ -353,7 +392,7 @@ class Partie:
     def lance(self, opts):
         """Une partie complète."""
         with cond:
-            for pid in [p for p, j in self.joueurs.items() if not j.la]:
+            for pid in [p for p, j in self.joueurs.items() if j.dort and time.time() - j.vu > 600]:
                 del self.joueurs[pid]
             for j in self.joueurs.values():
                 j.score, j.gain, j.stats = 0, 0, {}
@@ -421,12 +460,12 @@ class Partie:
         while len(self.actifs()) < 3:
             self.attente("On attend du monde…")
             self.montre("message", txt="Il faut au moins 3 joueurs connectés",
-                        sous="Rouvrez la page.")
+                        sous="Rouvrez la page.", qr=True)
             self.boucle(3600, lambda: len([j for j in self.joueurs.values() if j.la]) >= 3)
 
     def roue(self, choisi):
         self.style = "foraine"
-        j = random.choice(self.actifs())
+        j = random.choice(self.prets(self.actifs()))
         self.montre("roue", ics=self.minis, gagnant=self.minis.index(choisi), qui=j.id())
         self.collecte({j: ({"type": "lance"}, lambda a: 1)}, 12, "Au tour de " + j.nom)
         with cond:
@@ -465,9 +504,19 @@ class Partie:
     def gage(self, j, alcool, txt=None):
         txt = txt or self.tire("gage_alcool" if alcool else "gage", j)
         self.style = "bistrot"
+        if j.dort:
+            self.attente("Réveillez " + j.nom + " !")
+            self.montre("message", txt="Réveillez " + j.nom + " !", sous="Sinon le gage change de victime", qui=j.id(), dort=True)
+            self.boucle(PATIENCE, lambda: j.vire or not j.dort)
+            if j.dort:
+                autres = [x for x in self.actifs() if not x.dort]
+                if not autres:
+                    return
+                j = random.choice(autres)
         self.montre("gage", qui=j.id(), txt=txt)
+        # il fait son gage, son téléphone a le droit de se verrouiller
         r = self.collecte({j: self.v_choix(txt, ["C'est fait, +100", "Je me dégonfle, −100"])}, 150,
-                          j.nom + " a un gage. Savoure.")
+                          j.nom + " a un gage. Savoure.", lambda: j.fini or j.vire)
         if j not in r:
             return
         if r[j] == 0:
@@ -543,6 +592,7 @@ class Partie:
     def j_bluff(self):
         self.titre("Le Bluff", "Invente un mensonge. Trouve la vérité.", "monstre", "nez")
         for n in range(3):
+            self.attends_monde()
             q, vrai = self.tire("bluff")
             js = self.actifs()
             self.montre("consigne", titre=q, sous="", num="%d/3" % (n + 1))
@@ -567,6 +617,7 @@ class Partie:
     def j_qui(self):
         self.titre("Qui de nous…", "Vote comme la majorité.", "monstre", "doigt")
         for n in range(5):
+            self.attends_monde()
             js = self.actifs()
             q = "Qui de nous " + self.tire("qui")
             self.montre("consigne", titre=q, sous="", num="%d/5" % (n + 1))
@@ -586,6 +637,7 @@ class Partie:
     def j_jamais(self):
         self.titre("Je n'ai jamais", "100 % anonyme.", "tarot", "diable")
         for n in range(4):
+            self.attends_monde()
             js = self.actifs()
             q = "Je n'ai jamais " + self.tire("jamais")
             self.montre("consigne", titre=q, sous="", num="%d/4" % (n + 1))
@@ -607,10 +659,11 @@ class Partie:
     def j_imposteur(self):
         self.titre("L'Imposteur", "Une personne n'a pas le mot. Un indice chacun, à l'oral.", "polar", "loupe")
         for n in range(2):
+            self.attends_monde()
             js = random.sample(self.actifs(), len(self.actifs()))
             if len(js) < 3:
                 return
-            imp = random.choice(js)
+            imp = random.choice(self.prets(js))
             theme, mots = self.tire("imposteur")
             mot = random.choice(mots)
             with cond:
@@ -625,7 +678,11 @@ class Partie:
                     j.fini = True
             self.montre("ordre", titre="Un mot d'indice chacun, deux tours", sous="Thème : " + theme,
                         noms=[j.id() for j in js])
-            self.dors(120)
+            self.boucle(120, lambda: imp.vire)
+            if imp.vire:
+                self.montre("message", txt="L'imposteur a filé : " + imp.nom, qui=imp.id(), dort=True, sous="Le mot : " + mot)
+                self.dors(6)
+                continue
             opts = [j.id() for j in js]
             self.montre("consigne", ic="loupe", titre="Qui est l'imposteur ?", sous="")
             r = self.collecte({j: self.v_choix("Qui est l'imposteur ?", opts, [k]) for k, j in enumerate(js)}, 45)
@@ -672,7 +729,7 @@ class Partie:
             if not rep:
                 continue
             cotes = random.sample([a, b], 2)
-            txt = [rep.get(j, "(silence gênant)") for j in cotes]
+            txt = [rep.get(j) or ("Zzz… zzz…" if j.dort else "(silence gênant)") for j in cotes]
             self.montre("duel", titre=q, options=txt)
             r = self.collecte({j: self.v_choix(q, txt) for j in self.actifs() if j not in (a, b)}, 25, "Les autres votent")
             lignes = []
@@ -688,8 +745,9 @@ class Partie:
         self.titre("Le Tribunal", "L'avocat a 40 secondes. Le groupe juge.", "polar", "marteau")
         for n in range(2):
             self.style = "polar"
+            self.attends_monde()
             js = self.actifs()
-            acc, avo = random.sample(js, 2)
+            acc, avo = random.sample(self.prets(js, 2), 2)
             q = acc.nom + " est accusé·e " + self.tire("charge")
             self.attente("Avocat : " + avo.nom, sauf=(avo,))
             with cond:
@@ -763,8 +821,11 @@ class Partie:
 
     def j_redflag(self):
         self.titre("Red Flag", "Vends le rencard parfait. Ton voisin le sabote.", "love", "drapeau")
-        coeurs = random.sample(self.actifs(), min(2, len(self.actifs())))
-        for n, seul in enumerate(coeurs):
+        passes = []
+        for n in range(2):
+            self.attends_monde()
+            seul = random.choice(self.prets([j for j in self.actifs() if j not in passes]))
+            passes.append(seul)
             autres = [j for j in random.sample(self.actifs(), len(self.actifs())) if j is not seul]
             if len(autres) < 2:
                 return
@@ -781,6 +842,12 @@ class Partie:
             self.montre("options", titre=seul.nom + " part avec qui ?", options=txt)
             r = self.collecte({seul: self.v_choix("Tu pars avec qui ?", txt)}, 50, seul.nom + " hésite")
             k = r.get(seul, -1)
+            if k < 0 and seul.dort:  # le groupe choisit à sa place
+                self.montre("options", titre=seul.nom + " dort. Choisissez !", options=txt)
+                r = self.collecte({j: self.v_choix(seul.nom + " part avec qui ?", txt, [i for i, o in enumerate(offres) if o[0] is j])
+                                   for j in autres}, 25)
+                voix = [sum(1 for a in r.values() if a == i) for i in range(len(txt))]
+                k = random.choice([i for i, v in enumerate(voix) if v == max(voix)])
             for i, (v, sab, _, _) in enumerate(offres):
                 self.points(v if i == k else sab, 200 if i == k else 50)
             self.montre("reveal", titre=seul.nom + " part avec…", lignes=sorted(
@@ -812,6 +879,7 @@ class Partie:
         self.titre("Les Enchères de la honte", "Mise pour refiler le gage. Plus tu mises, plus tu risques de le prendre.", "casino", "jetons")
         for n in range(2):
             self.style = "casino"
+            self.attends_monde()
             js = self.actifs()
             gage = self.tire("gage_alcool" if self.opts.get("alcool") else "gage")
             self.montre("consigne", titre=gage, sous="Chaque 50 misés : 2 tickets pour ta cible, 1 pour toi.", ic="jetons", num="%d/2" % (n + 1))
@@ -831,7 +899,7 @@ class Partie:
                     tickets[c] += m // 25
                     tickets[j] += m // 50
             if not any(tickets.values()):
-                tickets = {j: 1 for j in js}
+                tickets = {j: int(j in self.prets(js)) for j in js}
             noms = [j for j in js if tickets[j]]
             v = random.choices(noms, [tickets[j] for j in noms])[0]
             self.montre("tirage", parts=[dict(j.id(), n=tickets[j]) for j in noms], gagnant=noms.index(v), alea=random.uniform(.15, .85))
@@ -839,6 +907,9 @@ class Partie:
             lignes = []
             for j in js:
                 c, m = r.get(j, (None, 0))
+                if j.dort and j not in r and j is not v:
+                    lignes.append(dict(j.id(), g=0, val="dodo"))
+                    continue
                 gain = -50 if not c else -2 * m if j is v else m if c is v else -m
                 self.points(j, gain)
                 lignes.append(dict(j.id(), g=gain, val=("s'est planqué·e" if not c else "%d sur %s" % (m, c.nom)) + " : " + ("+" if gain > 0 else "−") + str(abs(gain))))
@@ -857,7 +928,7 @@ class Partie:
         lignes += [dict(j.id(), val="dodo") for j in absents]
         self.montre("classement", titre=titre, lignes=lignes)
         self.dors(7)
-        la = [j for j in absents if j.la]
+        la = [j for j in absents if not j.dort]
         return random.choice(la) if la else (ordre[-1] if ordre else None)
 
     def m_bouchon(self):
@@ -906,15 +977,16 @@ class Partie:
     def m_patate(self):
         self.titre("Patate chaude", "", "arcade", "patate", True)
         js = self.actifs()
-        etat = {"qui": random.choice(js)}
+        etat = {"qui": random.choice(self.prets(js))}
 
         def donne(j, de=None):
             etat["qui"] = j
+            autres = self.prets([y for y in js if y is not j])
             for x in js:
                 if x is j:
                     self.vue(x, {"type": "patate", "options": [
                         y.id()
-                        for y in js if y is not j and y.la and (y is not de or len(js) < 4)]})
+                        for y in autres if y is not de or len(autres) < 3]})
                 elif x is de or x.vue.get("type") != "attente":
                     self.vue(x, {"type": "attente", "txt": "Ouf. Pas toi."})
                     x.fini = True
@@ -924,6 +996,13 @@ class Partie:
             cible = next((x for x in js if x.i == int(a)), None)
             if j is etat["qui"] and cible and any(o["i"] == cible.i for o in j.vue.get("options", [])):
                 donne(cible, j)
+
+        def saute():
+            j = etat["qui"]
+            reste = [x for x in js if not x.dort]
+            if j.dort and reste:  # la patate ne reste pas chez un endormi
+                donne(random.choice(reste))
+                self.bump()
         self.attente("Ouf. Pas toi.")
         self.montre("patate")
         with cond:
@@ -931,7 +1010,7 @@ class Partie:
             self.live = live
             self.bump()
         try:
-            self.boucle(random.uniform(14, 30), lambda: False, cache=True)
+            self.boucle(random.uniform(14, 30), saute, cache=True)
         finally:
             self.live = None
         with cond:
@@ -949,6 +1028,7 @@ class Partie:
         js = self.actifs()
         self.montre("consigne", titre="Partager ou voler ?", sous="Zéro voleur : +100 chacun. Un seul : +400 pour lui. Plusieurs : −150 chacun.")
         r = self.collecte({j: self.v_choix("Partager ou voler ?", [{"txt": "Partager", "ic": "ange"}, {"txt": "Voler", "ic": "traitre"}]) for j in js}, 25)
+        js = [j for j in js if j in r or not j.dort] or js
         vol = [j for j in js if r.get(j) == 1]
         bons = [j for j in js if j not in vol]
         for j in vol:
@@ -1083,7 +1163,8 @@ class Partie:
             diffuse()
             if self.data["pot"] != avant:
                 self.bump()
-            return etat["t"] >= boum or len(gains) == len(js)
+            return etat["t"] >= boum or tous()
+        tous = self.patiente(js)
         self.montre("bouton", joueurs=[j.id() for j in js])
         with cond:
             for j in js:
@@ -1095,7 +1176,7 @@ class Partie:
         finally:
             self.live = None
         with cond:
-            perdus = [j for j in js if j not in gains]
+            perdus = [j for j in js if j not in gains and not j.dort]
             perte = min(300, pot())
         self.attente("Fini")
         for j, g in gains.items():
@@ -1105,6 +1186,9 @@ class Partie:
         if perdus:
             p = random.choice(perdus)
             self.montre("message", txt="BOUM", sous=", ".join(j.nom for j in perdus) + " : −%d" % perte, qui=p.id(), triste=True, boum=True)
+        elif not gains:
+            p = random.choice(js)
+            self.montre("message", txt="Tout le monde dort", sous="", qui=p.id(), dort=True)
         else:
             p = min(gains, key=gains.get)
             self.montre("message", txt="Tout le monde a encaissé", sous="Le plus trouillard : " + p.nom, qui=p.id())
@@ -1115,7 +1199,7 @@ class Partie:
     def salon(self):
         with cond:
             self.en_jeu, self.stop, self.pause, self.depart, self.live = False, False, False, None, None
-            self.style = "monstre"
+            self.style, self.sortis = "monstre", {}
             if self.suite:  # mode test : on enchaîne sur un autre jeu
                 self.depart, self.suite = self.suite, None
             elif self.test:
@@ -1171,9 +1255,19 @@ class Partie:
             raise ValueError("Il faut un prénom.")
         for j in self.joueurs.values():
             if norm(j.nom) == norm(nom) or j.nom.lower() == nom.lower():
-                if j.la:
+                if not j.dort:
                     raise ValueError("Ce prénom est déjà pris.")
-                j.vu = time.time()  # retour d'un joueur déconnecté
+                j.revient()
+                self.bump()
+                return j.pid
+        for j in self.sortis.values():
+            if norm(j.nom) == norm(nom) or j.nom.lower() == nom.lower():
+                del self.sortis[j.pid]
+                j.vire = False
+                j.revient()
+                self.joueurs[j.pid] = j
+                self.vue(j, {"type": "attente", "txt": "Tu entres à la prochaine manche"})
+                j.fini = True
                 self.bump()
                 return j.pid
         j = self.nouveau(nom)
@@ -1185,7 +1279,12 @@ class Partie:
         return j.pid
 
     def nouveau(self, nom):
-        libres = [i for i in range(MAX_JOUEURS) if i not in {j.i for j in self.joueurs.values()}]
+        def places():
+            return [i for i in range(MAX_JOUEURS) if i not in {j.i for d in (self.joueurs, self.sortis) for j in d.values()}]
+        libres = places()
+        if not libres and self.sortis:
+            del self.sortis[next(iter(self.sortis))]
+            libres = places()
         if not libres:
             return None
         j = Joueur(secrets.token_hex(8), libres[0], nom)
@@ -1238,10 +1337,13 @@ class Partie:
             self.pause = not self.pause
         elif k == "stop" and self.en_jeu:
             self.stop = True
-        elif k == "vire" and not self.en_jeu:
+        elif k == "vire":
             for pid, j in list(self.joueurs.items()):
-                if j.i == c.get("i"):
+                if j.i == c.get("i") and (j.dort or not self.en_jeu):  # en jeu, seulement un endormi
                     del self.joueurs[pid]
+                    j.vire = True
+                    if self.en_jeu:
+                        self.sortis[pid] = j
         self.bump()
 
 
@@ -1346,15 +1448,14 @@ class Requete(BaseHTTPRequestHandler):
 
     def etat(self, q):
         qui, v = q.get("qui", [""])[0], q.get("v", ["0"])[0]
-        fin = time.time() + 10
+        fin = time.time() + (10 if qui == "ecran" else 5)
         with cond:
+            if qui in G.joueurs:
+                G.joueurs[qui].revient()
             while True:
-                if qui != "ecran":
-                    j = G.joueurs.get(qui)
-                    if not j:
-                        d = {"inconnu": True}
-                        break
-                    j.vu = time.time()
+                if qui != "ecran" and qui not in G.joueurs:
+                    d = {"inconnu": True}
+                    break
                 if str(G.version) != v or time.time() >= fin:
                     d = G.etat(qui)
                     break
@@ -1396,7 +1497,10 @@ class Requete(BaseHTTPRequestHandler):
             G.charge_cartes()
             return dict(G.cartes.etat(), **out)
         j = G.joueurs[d["pid"]]
-        j.vu = time.time()
+        if chemin == "/api/part":  # la page se ferme ou passe en arrière-plan
+            j.parti = True
+            return
+        j.revient()
         if chemin == "/api/repond":
             G.repond(j, d["vid"], d["a"])
         elif chemin == "/api/live" and G.live and d["vid"] == j.vue.get("id") and not G.pause:

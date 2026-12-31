@@ -35,6 +35,27 @@ const Son = (() => {
     x.connect(b).connect(g).connect(bus); x.start(t, Math.random()); x.stop(t + Math.max(d, att + .02) + .02);
   }
 
+  /* une voix de bestiole : son tenu et arrondi, passé dans une « bouche » qui s'ouvre ou se ferme */
+  function gorge(t, d, {f, vers, bouche: [a, b], v = .2, bus = busS, trem = 24, prof = .16}) {
+    const x = ac.createOscillator(), lfo = ac.createOscillator(), dose = ac.createGain(), env = ac.createGain(), doux = ac.createBiquadFilter(), fin = t + d;
+    x.type = 'sawtooth'; x.frequency.setValueAtTime(f, t); x.frequency.exponentialRampToValueAtTime(vers, fin);
+    lfo.frequency.value = trem; dose.gain.value = v * prof; lfo.connect(dose).connect(env.gain);
+    env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(v, t + .03); env.gain.setValueAtTime(v, fin - .07); env.gain.linearRampToValueAtTime(0, fin);
+    const sortie = ac.createGain(); sortie.gain.setValueAtTime(0, t); sortie.gain.linearRampToValueAtTime(1, t + .02); sortie.gain.setValueAtTime(1, fin - .05); sortie.gain.linearRampToValueAtTime(0, fin);
+    doux.type = 'lowpass'; doux.frequency.value = 2400;
+    for (const [k, g] of [[1, 2.2], [2.3, .8]]) { const q = ac.createBiquadFilter(), w = ac.createGain(); q.type = 'bandpass'; q.Q.value = 3.5; q.frequency.setValueAtTime(a * k, t); q.frequency.exponentialRampToValueAtTime(b * k, fin); w.gain.value = g; x.connect(q).connect(w).connect(env) }
+    env.connect(doux).connect(sortie).connect(bus); for (const o of [x, lfo]) { o.start(t); o.stop(fin + .02) }
+  }
+
+  /* le chœur : ce sont les Blees présents à l'écran qui chantent, un par un puis tous ensemble */
+  let tour = 0;
+  function chante(t, x, tous) {
+    const n = API.choeur(); if (!n) return;
+    const qui = tous ? [...Array(n).keys()] : [tour++ % n], v = tous ? .2 / Math.sqrt(Math.min(n, 5)) : .2;
+    qui.slice(0, 5).forEach((_, i) => BETES[CHOEUR[style] || 'grenouille'](t + i * .012, 2 ** ((x - 12 + (tous ? [0, 12, 7, 0, 12][i] : 0)) / 12), v, busM));
+    setTimeout(() => API.chanteur(qui), Math.max(0, (t - ac.currentTime) * 1000));
+  }
+
   function musique() {
     if (!ac || ac.state !== 'running' || !on.musique || pause) { quand = 0; return }
     if (quand < ac.currentTime - .3) quand = ac.currentTime + .06;
@@ -45,8 +66,8 @@ const Son = (() => {
       joue(k.arp[i], x => note(hz(x), t, dt * 1.6, {o: k.o === 'sine' ? 'triangle' : k.o, v: k.o === 'triangle' || k.o === 'sine' ? .09 : .035, bus: busM, filtre: 2200}));
       // la mélodie entre après 4 mesures, puis respire
       if (mes % 16 >= 4 && mes % 16 < 12) joue(k.chant[mes % 2][i], x => { for (const d of [1, 1.005]) note(hz(x + 12) * d, t, dt * 3, {o: k.o, v: k.o === 'triangle' || k.o === 'sine' ? .07 : .026, bus: busM, filtre: 3000, att: .015}) });
-      // quand la mélodie se tait, la ménagerie reprend le refrain ; sinon un cri de temps en temps
-      const cri = x => BETES[CHOEUR[style] || 'grenouille'](t, 2 ** ((x - 12) / 12), .13, busM);
+      // quand la mélodie se tait, les Blees reprennent le refrain ; sinon l'un d'eux lâche un cri de temps en temps
+      const cri = x => chante(t, x, mes % 16 === 15);
       if (mes % 16 >= 12) joue(REFRAIN[mes % 2][i], cri); else if (mes % 4 === 1 && i === n - 4) joue('3', cri);
       if (k.b[0][i] === 'x') note(130, t, .16, {o: 'sine', v: .38, bus: busM, vers: 42});
       if (k.b[1][i] === 'x') bruit(t, .13, {f: 1700, type: 'bandpass', v: .16, bus: busM, q: .7});
@@ -71,14 +92,20 @@ const Son = (() => {
   const baisse = (t, d) => { const g = busM.gain; g.cancelScheduledValues(t); g.setValueAtTime(.42, t); g.linearRampToValueAtTime(.1, t + .05); g.setValueAtTime(.1, t + d); g.linearRampToValueAtTime(.42, t + d + .6) };
   /* la ménagerie : chantent aussi dans la musique, h = hauteur */
   const BETES = {
-    grenouille(t, h = 1, v = .2, bus = busS) { for (const [d, n, f] of [[0, 5, 150], [.13, 11, 190]]) for (let i = 0; i < n; i++) note((f + i * 6) * h, t + d + i * .017, .022, {o: 'sawtooth', v: v * (.4 + .6 * i / n), bus, filtre: 1500 * h}) },
+    /* « cro-âk » : deux syllabes tenues, la bouche s'ouvre sur la seconde */
+    grenouille(t, h = 1, v = .2, bus = busS) { gorge(t, .13, {f: 185 * h, vers: 160 * h, bouche: [480, 380], v: v * .8, bus}); gorge(t + .14, .3, {f: 165 * h, vers: 250 * h, bouche: [380, 1050], v, bus}) },
     canard(t, h = 1, v = .2, bus = busS) { note(430 * h, t, .17, {o: 'sawtooth', v, bus, vers: 270 * h, filtre: 1700, att: .012}); note(870 * h, t, .12, {o: 'square', v: v * .3, bus, vers: 540 * h, filtre: 2400}); bruit(t, .1, {f: 1300, type: 'bandpass', v: v * .5, bus, q: 3}) },
-    chevre(t, h = 1, v = .15, bus = busS) { for (let i = 0; i < 9; i++) note((330 + i % 2 * 48) * h, t + i * .05, .06, {o: 'sawtooth', v, bus, filtre: 1900}) },
+    chevre(t, h = 1, v = .15, bus = busS) { gorge(t, .55, {f: 340 * h, vers: 300 * h, bouche: [1000, 800], v, bus, trem: 9, prof: .4}) },
   };
   const CHOEUR = {comics: 'canard', cahier: 'canard', foraine: 'canard', voyage: 'chevre', love: 'chevre'}, REFRAIN = ['3.....3.4.......', '5...4...3.3.....'];
   const VOIX = [[330, 520], [200, 140], [620, 880], [260, 300], [440, 330], [160, 260]];
 
   const API = {
+    choeur: () => 0, chanteur() {}, // remplis par l'écran : combien de Blees sont visibles, et lesquels animer
+    /* un Blee tombe du ciel : sifflet, rebond, puis il se présente */
+    arrive: fx((t, i) => { note(1700, t, .36, {o: 'sine', v: .16, vers: 330, att: .03}); note(150, t + .36, .16, {o: 'sine', v: .5, vers: 55}); bruit(t + .36, .07, {f: 700, v: .25}); [12, 16, 19, 24].forEach((n, k) => note(hz(n + 12), t + .5 + k * .075, k === 3 ? .4 : .12, {o: 'triangle', v: .2})); const h = 1 + i % 6 * .11; gorge(t + .88, .28, {f: 210 * h, vers: 330 * h, bouche: [450, 1100], v: .3}) }),
+    /* inspiration râpeuse, puis petit sifflement */
+    ronfle: fx(t => { gorge(t, 1, {f: 78, vers: 96, bouche: [380, 620], v: .26, trem: 22, prof: .5}); bruit(t, 1, {f: 420, vers: 900, type: 'bandpass', v: .08, q: 1.5, att: .4}); note(720, t + 1.35, .8, {o: 'sine', v: .05, vers: 430, att: .15}) }),
     on, reveille, pret: () => !!ac && ac.state === 'running',
     bascule(k) { on[k] = !on[k]; try { localStorage.setItem(k, on[k] ? '1' : '0') } catch {} },
     style(s) { if (s !== style) { style = s; pas = 0; quand = quand && ac ? ac.currentTime + .25 : 0 } },

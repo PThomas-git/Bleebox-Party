@@ -51,10 +51,11 @@ p:empty{display:none}
 [data-s=monstre] p{text-shadow:0 0 calc(.5*var(--u)) #06406e,0 0 calc(.3*var(--u)) #06406e}
 /* troupe en bas */
 footer{flex:none;height:calc(13*var(--u));padding:0 calc(2*var(--u)) calc(1*var(--u));display:flex;align-items:flex-end;justify-content:center;gap:calc(3*var(--u))}
-.j{display:grid;justify-items:center;cursor:default}
+.j{position:relative;display:grid;justify-items:center;cursor:default}
 .j .mo{width:calc(6.6*var(--u))}
 .j b{font-weight:400;font-size:calc(1.7*var(--u));background:var(--c);color:var(--n);border:calc(.3*var(--u)) solid var(--n);border-radius:calc(.8*var(--u));padding:0 .6em;margin-top:calc(-.6*var(--u));position:relative;white-space:nowrap}
-.j.parti{opacity:.35}
+.j .retire{position:absolute;left:calc(-1.2*var(--u));top:calc(-.6*var(--u));width:calc(3*var(--u));height:calc(3*var(--u));padding:0;border-radius:50%;background:#ff2f4e;border:calc(.3*var(--u)) solid var(--n);box-shadow:0 calc(.3*var(--u)) 0 var(--n);cursor:pointer;z-index:1}
+.j .retire svg{display:block;width:100%}
 .j.pret b::after{content:"";display:inline-block;width:.38em;height:.75em;border:solid var(--n);border-width:0 .18em .18em 0;transform:rotate(42deg);margin:0 0 .1em .5em}
 body[data-t=barres] footer,body[data-t=ordre] footer,body[data-t=course] footer,body[data-t=scores] footer,body[data-t=classement] footer,body[data-t=final] footer,body[data-t=bouton] footer,body[data-t=reveal] footer,body[data-t=duel] footer,body[data-t=tirage] footer,body[data-t=roue] footer,body[data-t=chiffre] footer,body[data-t=patate] footer{display:none}
 #ctl{position:fixed;right:calc(1*var(--u));top:calc(2*var(--u));display:flex;gap:calc(.6*var(--u));z-index:3}
@@ -76,11 +77,20 @@ button:focus-visible,input:focus-visible+span{outline:4px solid #fff;outline-off
 .mo{transform-origin:50% 100%}
 .mo:not(.saute){animation:respire 1.7s infinite alternate ease-in-out}
 @keyframes respire{from{transform:scale(1,.975)}to{transform:scale(1.02,1)}}
+.mo[data-dort]{animation:ronfle 2.8s infinite ease-in-out!important}
+@keyframes ronfle{0%,100%{transform:scale(1.05,.92)}45%{transform:scale(.97,1.05)}}
+.morve{animation:morve 2.8s infinite ease-in-out}
+@keyframes morve{0%,100%{transform:scale(1.15)}45%{transform:scale(.25)}}
+.bave{animation:bave 5.6s infinite ease-in-out}
+@keyframes bave{0%,100%{transform:scaleY(.35)}70%{transform:scaleY(1.35)}85%{transform:scaleY(.5)}}
+.zz{opacity:0;animation:zz 2.8s infinite}
+@keyframes zz{0%{opacity:0;transform:translate(-8px,12px)}25%,60%{opacity:1}100%{opacity:0;transform:translate(6px,-12px)}}
 .mo.g:not(.saute){animation:guette 2.6s infinite ease-in-out}
 @keyframes guette{0%,60%,100%{transform:none}70%{transform:rotate(-4deg)}80%{transform:rotate(4deg)}90%{transform:rotate(-2deg)}}
 .j.neuf{animation:tombe .7s cubic-bezier(.3,1.5,.5,1)}
 @keyframes tombe{from{transform:translateY(-90vh) rotate(-40deg)}}
 .j.la .mo{animation:hop .4s cubic-bezier(.2,1.8,.4,1)}
+.j i{position:absolute;top:calc(-1*var(--u));right:0;font:normal calc(3.4*var(--u))/1 system-ui,sans-serif;color:#fff;text-shadow:0 .07em .1em #000c,0 0 .3em #0009}
 @keyframes hop{40%{transform:translateY(-45%) scale(.92,1.1)}}
 .biere{animation:remplit 1.5s cubic-bezier(.3,.8,.4,1) backwards}
 @keyframes remplit{from{transform:translateY(105%)}}
@@ -357,6 +367,24 @@ function confettis(n = 70) {
     x.animate([{transform: 'none', easing: 'cubic-bezier(.1,.7,.4,1)'}, {transform: `translate(${dx * .7}vw,${-h}vh) rotate(${t}deg)`, offset: .35, easing: 'cubic-bezier(.5,0,.8,.6)'}, {transform: `translate(${dx}vw,30vh) rotate(${t * 3}deg)`}], {duration: 2200 + Math.random() * 1300, delay: Math.random() * 250}).onfinish = () => x.remove();
   }
 }
+/* les Blees visibles en bas de l'écran chantent dans la musique : chacun bouge au moment de son cri */
+const chanteurs = () => $('#js').getClientRects().length && getComputedStyle($('#js')).visibility !== 'hidden' ? [...$('#js').querySelectorAll('.j:not(.parti)')] : [];
+let dormeurs = new Set();
+/* de temps en temps, un endormi ronfle pour de bon */
+setInterval(() => {
+  const l = [...document.querySelectorAll('#js .parti')].filter(x => x.getClientRects().length);
+  if (l.length && $('#pause').hidden) Son.ronfle();
+}, 11200);
+Son.choeur = () => chanteurs().length;
+Son.chanteur = qui => {
+  if (calme) return; const l = chanteurs();
+  for (const i of qui) {
+    const j = l[i]; if (!j) continue;
+    j.querySelector('.mo').animate([{transform: 'none'}, {transform: 'scale(1.2,.76)', offset: .2}, {transform: 'translateY(-30%) scale(.86,1.24)', offset: .5}, {transform: 'scale(1.14,.86)', offset: .8}, {transform: 'none'}], {duration: 460, easing: 'ease-out'});
+    const n = document.createElement('i'); n.textContent = '♪'; j.append(n);
+    n.animate([{transform: 'none', opacity: 1}, {transform: `translate(${i % 2 ? '' : '-'}40%,-130%) rotate(${i % 2 ? 18 : -18}deg)`, opacity: 0}], {duration: 850, easing: 'ease-out'}).onfinish = () => n.remove();
+  }
+};
 /* fait défiler un nombre jusqu'à sa valeur */
 function compte(el, de, a, ms = 1300) {
   const t0 = performance.now(), dit = n => el.textContent = String(n).replace('-', '−'); dit(calme ? a : de); if (calme || de === a) return dit(a);
@@ -440,9 +468,9 @@ const E = {
     m.innerHTML = num(e) + avecDessin(e, `${e.qui ? grand(e.qui, {cage: e.cage}) : e.ic ? icone(e.ic) : ''}${pan(e.titre)}<p>${esc(e.sous)}</p>`);
     traceDessin(e); son([[440, .1], [660, .2]]);
   },
-  message(e) {
-    m.innerHTML = (e.qui ? grand(e.qui, {triste: e.triste, cage: e.cage}) : '') + pan(e.txt) + `<p>${esc(e.sous)}</p>`;
-    if (e.boum) { m.animate([{transform: 'translate(12px,-8px)'}, {transform: 'translate(-12px,8px)'}, {transform: 'none'}], {duration: 90, iterations: 6}); Son.boum(); m.animate([{filter: 'brightness(4)'}, {filter: 'none'}], 350) } else if (e.triste) Son.rate(); else Son.tada();
+  message(e, d) {
+    m.innerHTML = (e.qr ? `<div class="qr" style="width:calc(24*var(--u))">${qr(d.url)}${esc(d.url)}</div>` : e.qui ? grand(e.qui, {triste: e.triste, cage: e.cage, dort: e.dort}) : '') + pan(e.txt) + `<p>${esc(e.sous)}</p>`;
+    if (e.boum) { m.animate([{transform: 'translate(12px,-8px)'}, {transform: 'translate(-12px,8px)'}, {transform: 'none'}], {duration: 90, iterations: 6}); Son.boum(); m.animate([{filter: 'brightness(4)'}, {filter: 'none'}], 350) } else if (e.dort) Son.ronfle(); else if (e.triste) Son.rate(); else Son.tada();
   },
   options(e) { m.innerHTML = pan(e.titre) + avecDessin(e, `<div class="grille">${e.options.map(o => `<div class="carte">${esc(o)}</div>`).join('')}</div>`); traceDessin(e); son([[523, .1], [440, .1], [523, .2]]) },
   reveal(e) {
@@ -511,7 +539,7 @@ function ajuste() {
 }
 addEventListener('resize', ajuste); document.fonts?.addEventListener('loadingdone', ajuste);
 
-let cle = null, ambiance = '', finis = new Map(), tics = [], porteur = null, pot = 0, troupe = '';
+let ouverture = true, cle = null, ambiance = '', finis = new Map(), tics = [], porteur = null, pot = 0, troupe = '';
 function vivant(e, d) { // ce qui bouge pendant un écran
   if (e.type === 'course') for (const [i, n] of Object.entries(d.data)) { const b = $('#c' + i); if (b) b.style.left = Math.min(84, n / e.but * 84) + '%'; Son.galop() }
   if (e.type === 'patate' && d.data.qui && d.data.qui.i !== porteur) { porteur = d.data.qui.i; $('#bombe').innerHTML = monstre(d.data.qui).replace('"mo"', '"mo g"') + pan(d.data.qui.nom); ajuste(); Son.voix(d.data.qui.i) }
@@ -531,11 +559,19 @@ function affiche(d) {
     E[e.type]?.(e, d); ajuste(); if (e.type !== 'salon') ombre(m);
   }
   vivant(e, d);
-  const attend = d.joueurs.some(j => !j.fini) && e.type !== 'patate';
+  const attend = d.joueurs.some(j => !j.fini && !j.dort) && e.type !== 'patate';
   // chaque Blee fait son petit bruit quand il arrive ou quand son joueur a répondu
-  const saut = new Set(); for (const j of d.joueurs) { const a = finis.get(j.i); if (a === undefined && finis.size + 1 && troupe !== '' || (a === false && j.fini && d.en_jeu && e.type !== 'patate' && d.joueurs.some(x => !x.fini))) { saut.add(j.i); Son.voix(j.i) } }
+  const saut = new Set(); let venus = 0;
+  for (const j of d.joueurs) if (!j.dort && dormeurs.has(j.i)) { saut.add(j.i); Son.voix(j.i) }
+  dormeurs = new Set(d.joueurs.filter(j => j.dort).map(j => j.i));
+  for (const j of d.joueurs) {
+    const a = finis.get(j.i);
+    if (a === undefined) { if (!ouverture) { saut.add(j.i); setTimeout(Son.arrive, venus++ * 350, j.i) } }
+    else if (!a && j.fini && d.en_jeu && e.type !== 'patate' && d.joueurs.some(x => !x.fini)) { saut.add(j.i); Son.voix(j.i) }
+  }
+  ouverture = false;
   const nouveaux = new Set(d.joueurs.filter(j => !finis.has(j.i) && !d.en_jeu).map(j => j.i)); finis = new Map(d.joueurs.map(j => [j.i, j.fini]));
-  const h = d.joueurs.map(j => `<div class="j ${j.la ? '' : 'parti'} ${nouveaux.has(j.i) ? 'neuf' : saut.has(j.i) ? 'la' : ''} ${attend && j.fini && d.en_jeu ? 'pret' : ''}" style="--c:${j.couleur}">${monstre(j).replace('"mo"', `"mo ${!d.en_jeu || (attend && !j.fini) ? 'saute' : ''}" data-d="${j.i}"`)}<b>${esc(j.nom)}${d.en_jeu ? '' : ` <span role="button" tabindex="0" data-vire="${j.i}" aria-label="Retirer ${esc(j.nom)}" style="cursor:pointer">×</span>`}</b></div>`).join('');
+  const h = d.joueurs.map(j => `<div class="j ${j.dort ? 'parti' : ''} ${nouveaux.has(j.i) ? 'neuf' : saut.has(j.i) ? 'la' : ''} ${attend && j.fini && !j.dort && d.en_jeu ? 'pret' : ''}" style="--c:${j.couleur}">${monstre(j, {dort: j.dort}).replace('"mo"', `"mo ${!d.en_jeu || (attend && !j.fini && !j.dort) ? 'saute' : ''}" data-d="${j.i}"`)}<b>${esc(j.nom)}${d.en_jeu ? '' : ` <span role="button" tabindex="0" data-vire="${j.i}" aria-label="Retirer ${esc(j.nom)}" style="cursor:pointer">×</span>`}</b>${d.en_jeu && j.dort ? `<button class="retire" data-vire="${j.i}" title="Retirer ${esc(j.nom)}" aria-label="Retirer ${esc(j.nom)}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 6l8 8M14 6l-8 8" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></svg></button>` : ''}</div>`).join('');
   if (h.replace(/ neuf | la /g, '  ') !== troupe.replace(/ neuf | la /g, '  ')) { troupe = h; $('#js').innerHTML = h; $('#js').querySelectorAll('.mo').forEach(x => x.style.animationDelay = -x.dataset.d * .17 + 's'); ajuste() }
   document.body.classList.toggle('jeu', d.en_jeu); $('#pause').hidden = !d.pause; Son.pause(d.pause);
   const b = $('#temps'); b.getAnimations().forEach(a => a.cancel()); tics.forEach(clearTimeout); tics = [];
