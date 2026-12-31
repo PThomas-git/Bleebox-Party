@@ -1,0 +1,95 @@
+/* Musique et bruitages de l'écran, entièrement fabriqués par le navigateur : aucun fichier à télécharger. */
+const Son = (() => {
+  let ac, busM, busS, souffle, style = 'monstre', pas = 0, quand = 0, vite = 1, pause = false;
+  const lu = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v === '1' } catch { return d } };
+  const on = {musique: lu('musique', true), effets: lu('effets', true)};
+
+  /* accords : demi-tons depuis do3. Motifs : un caractère par double croche, 0-5 = note de l'accord, . = rien */
+  const M = [0, 4, 7], m = [0, 3, 7], S = [0, 4, 7, 10], A = (r, q) => [...q.slice(0, 3).map(x => r + x), ...q.slice(0, 3).map(x => r + x + 12)];
+  const MUS = {
+    monstre: {bpm: 116, ac: [A(0, M), A(9, m), A(5, M), A(7, M)], basse: '0...0.2.0...2.0.', arp: '..3...4...3.5...', chant: ['3.4.5...4.3.....', '....5.4.3...4...'], b: ['x.....x.x.......', '....x.......x...', '..x...x...x...x.'], o: 'square'},
+    comics: {bpm: 142, ac: [A(4, m), A(4, m), A(9, m), A(11, M)], basse: '0.0.0.2.0.0.1.2.', arp: '3..3..3.4..4..5.', chant: ['3...4.3.5.......', '5.4.3...1.......'], b: ['x..x..x.x..x..x.', '....x.......x..x', 'x.x.x.x.x.x.x.x.'], o: 'sawtooth'},
+    arcade: {bpm: 148, ac: [A(9, m), A(5, M), A(0, M), A(7, M)], basse: '0.00..0.0.00..2.', arp: '3453453453453453', chant: ['5...4...5.4.3...', '........5.5.4.5.'], b: ['x...x...x...x...', '....x.......x...', '..x...x...x...xx'], o: 'square'},
+    foraine: {bpm: 168, n: 12, ac: [A(7, M), A(2, S), A(2, S), A(7, M)], basse: '0...........', arp: '....345.345.', chant: ['5...4...3...', '3.4.5.4.3.4.'], b: ['x...........', '....x...x...', '............'], o: 'triangle'},
+    bistrot: {bpm: 124, sw: .3, ac: [A(0, M), A(9, S), A(2, m), A(7, S)], basse: '0...2...0...2...', arp: '..34..34..34..34', chant: ['5...4.3.4...3...', '3.4.5...5.4.3...'], b: ['x.......x.......', '....x.......x...', '..x...x...x...x.'], o: 'sawtooth'},
+    tarot: {bpm: 82, ac: [A(2, m), A(10, M), A(7, m), A(9, M)], basse: '0.........2.....', arp: '3...4...5...4...', chant: ['5.......4.3.....', '................'], b: ['x...............', '..........x.....', '................'], o: 'sine'},
+    cahier: {bpm: 106, ac: [A(5, M), A(0, M), A(2, m), A(10, M)], basse: '0.......2...0...', arp: '3.4.5.4.3.4.5.4.', chant: ['5...5.4.........', '3...4...5.......'], b: ['x.......x.......', '............x...', '....x.......x...'], o: 'triangle'},
+    polar: {bpm: 100, sw: .33, ac: [A(0, m), A(0, m), A(5, m), A(7, S)], basse: '0...1...2...1...', arp: '......34........', chant: ['5.....4.3.......', '................'], b: ['................', '....x.......x...', 'x...x.x.x...x.x.'], o: 'triangle'},
+    casino: {bpm: 126, ac: [A(2, [0, 3, 7]), A(7, S), A(0, M), A(9, S)], basse: '0.....0.2.....2.', arp: '3..4..5...4..3..', chant: ['5.....4...3.....', '....3.4.5.......'], b: ['x.....x.x.....x.', '...x..x....x....', 'x.x.x.x.x.x.x.x.'], o: 'triangle'},
+    love: {bpm: 74, ac: [A(7, M), A(4, m), A(0, M), A(2, M)], basse: '0.......2.......', arp: '3.4.5.4.3.4.5.4.', chant: ['5.......4.......', '3...4...5.......'], b: ['x.........x.....', '........x.......', '................'], o: 'sine'},
+    voyage: {bpm: 150, n: 14, ac: [A(9, m), A(9, m), A(4, M), A(5, M)], basse: '0.....2...1...', arp: '3.4.5.4.3.4.3.', chant: ['5.4.3.4.....3.', '3.3.4.5...4...'], b: ['x.....x...x...', '....x...x...x.', 'x.x.x.x.x.x.x.'], o: 'sawtooth'},
+  };
+  const hz = n => 130.81 * 2 ** (n / 12);
+
+  function note(f, t, d, {o = 'square', v = .1, bus = busS, vers = 0, filtre = 0, att = .005} = {}) {
+    const x = ac.createOscillator(), g = ac.createGain(); let s = x;
+    x.type = o; x.frequency.setValueAtTime(f, t); if (vers) x.frequency.exponentialRampToValueAtTime(vers, t + d);
+    g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + att); g.gain.exponentialRampToValueAtTime(.0001, t + Math.max(d, att + .02));
+    if (filtre) { const q = ac.createBiquadFilter(); q.type = 'lowpass'; q.frequency.value = filtre; x.connect(q); s = q }
+    s.connect(g).connect(bus); x.start(t); x.stop(t + Math.max(d, att + .02) + .02);
+  }
+  function bruit(t, d, {f = 1000, vers = 0, type = 'lowpass', v = .2, bus = busS, q = 1, att = .002} = {}) {
+    const x = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain();
+    x.buffer = souffle; x.loop = true; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f, t); if (vers) b.frequency.exponentialRampToValueAtTime(vers, t + d);
+    g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + att); g.gain.exponentialRampToValueAtTime(.0001, t + Math.max(d, att + .02));
+    x.connect(b).connect(g).connect(bus); x.start(t, Math.random()); x.stop(t + Math.max(d, att + .02) + .02);
+  }
+
+  function musique() {
+    if (!ac || ac.state !== 'running' || !on.musique || pause) { quand = 0; return }
+    if (quand < ac.currentTime - .3) quand = ac.currentTime + .06;
+    while (quand < ac.currentTime + .28) {
+      const k = MUS[style] || MUS.monstre, n = k.n || 16, dt = 15 / k.bpm / vite, mes = pas / n | 0, i = pas % n;
+      const acc = k.ac[mes % k.ac.length], t = quand + (k.sw && i % 4 === 2 ? dt * k.sw * 2 : 0), nt = c => c >= '0' ? acc[+c] : null, joue = (c, f) => { const x = nt(c); if (x !== null) f(x) };
+      joue(k.basse[i], x => note(hz(x - 12), t, dt * 2.6, {o: 'triangle', v: .26, bus: busM}));
+      joue(k.arp[i], x => note(hz(x), t, dt * 1.6, {o: k.o === 'sine' ? 'triangle' : k.o, v: k.o === 'triangle' || k.o === 'sine' ? .09 : .035, bus: busM, filtre: 2200}));
+      // la mélodie entre après 4 mesures, puis respire
+      if (mes % 16 >= 4 && mes % 16 < 12) joue(k.chant[mes % 2][i], x => { for (const d of [1, 1.005]) note(hz(x + 12) * d, t, dt * 3, {o: k.o, v: k.o === 'triangle' || k.o === 'sine' ? .07 : .026, bus: busM, filtre: 3000, att: .015}) });
+      if (k.b[0][i] === 'x') note(130, t, .16, {o: 'sine', v: .38, bus: busM, vers: 42});
+      if (k.b[1][i] === 'x') bruit(t, .13, {f: 1700, type: 'bandpass', v: .16, bus: busM, q: .7});
+      if (k.b[2][i] === 'x') bruit(t, .04, {f: 7500, type: 'highpass', v: .055, bus: busM});
+      quand += dt; pas++;
+    }
+  }
+
+  function reveille() {
+    if (!ac) {
+      ac = new (window.AudioContext || webkitAudioContext)();
+      const c = ac.createDynamicsCompressor(); c.connect(ac.destination);
+      busM = ac.createGain(); busM.gain.value = .42; busM.connect(c); busS = ac.createGain(); busS.gain.value = .9; busS.connect(c);
+      souffle = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = souffle.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      setInterval(musique, 70);
+    }
+    if (ac.state !== 'running') return ac.resume();
+  }
+  const pret = () => ac && ac.state === 'running' && on.effets;
+  const fx = f => (...a) => { if (pret()) f(ac.currentTime + .01, ...a) };
+  /* baisse la musique sous un gros bruitage */
+  const baisse = (t, d) => { const g = busM.gain; g.cancelScheduledValues(t); g.setValueAtTime(.42, t); g.linearRampToValueAtTime(.1, t + .05); g.setValueAtTime(.1, t + d); g.linearRampToValueAtTime(.42, t + d + .6) };
+  const VOIX = [[330, 520], [200, 140], [620, 880], [260, 300], [440, 330], [160, 260]];
+
+  return {
+    on, reveille, pret: () => !!ac && ac.state === 'running',
+    bascule(k) { on[k] = !on[k]; try { localStorage.setItem(k, on[k] ? '1' : '0') } catch {} },
+    style(s) { if (s !== style) { style = s; pas = 0; quand = quand && ac ? ac.currentTime + .25 : 0 } },
+    vite(x) { vite = x }, pause(x) { pause = x },
+    suite: fx((t, notes, o = 'square', v = .06) => { for (const [f, d] of notes) { note(f, t, d, {o, v, filtre: 5000}); t += d * .8 } }),
+    voix: fx((t, i) => { const [a, b] = VOIX[i % 6], h = 1 + (i / 6 | 0) * .25; note(a * h, t, .09, {o: 'sawtooth', v: .12, vers: b * h, filtre: 1800}); note(b * h, t + .1, .12, {o: 'sawtooth', v: .12, vers: a * h * 1.1, filtre: 1600}) }),
+    souffle: fx(t => { bruit(t, .45, {f: 300, vers: 5200, type: 'bandpass', v: .22, q: 1.2, att: .15}) }),
+    jingle: fx(t => { baisse(t, 1); [0, 4, 7, 12, 7, 12, 16].forEach((n, i) => note(hz(n + 12), t + i * .09, i === 6 ? .6 : .14, {v: .09, filtre: 4000})); bruit(t + .54, .7, {f: 6000, type: 'highpass', v: .1}) }),
+    tada: fx(t => { for (const n of [0, 4, 7]) note(hz(n + 12), t, .12, {o: 'sawtooth', v: .06, filtre: 3500}); for (const n of [0, 4, 7, 12]) note(hz(n + 17), t + .15, .7, {o: 'sawtooth', v: .05, filtre: 3500}); bruit(t + .15, .6, {f: 6500, type: 'highpass', v: .09}) }),
+    trombone: fx(t => { baisse(t, 1.7); [[233, .3], [220, .3], [208, .3], [196, .95]].forEach(([f, d], i) => note(f, t + i * .32, d, {o: 'sawtooth', v: .17, vers: i === 3 ? 165 : f * .97, filtre: 1100, att: .03})) }),
+    boum: fx(t => { baisse(t, 1.6); bruit(t, 1.5, {f: 2600, vers: 60, v: .9}); note(120, t, 1.1, {o: 'sine', v: .8, vers: 28}); bruit(t, .08, {f: 4000, type: 'highpass', v: .5}) }),
+    tambour: fx((t, d = 1.2) => { for (let x = 0; x < d; x += .045) bruit(t + x, .05, {f: 1500, type: 'bandpass', v: .05 + .14 * x / d, q: .8}); bruit(t + d, .8, {f: 5500, type: 'highpass', v: .18}); note(110, t + d, .25, {o: 'sine', v: .5, vers: 45}) }),
+    bravo: fx(t => { for (let i = 0; i < 90; i++) bruit(t + Math.random() ** 1.4 * 3, .03, {f: 900 + Math.random() * 1600, type: 'bandpass', v: .07 + Math.random() * .08, q: 1.5}) }),
+    fanfare: fx(t => { baisse(t, 2.4); [[0, .14], [0, .14], [0, .14], [5, .4], [9, .2], [12, .9]].reduce((x, [n, d]) => { for (const h of [0, 4, 7]) note(hz(n + h + 12), x, d * 1.3, {o: 'sawtooth', v: .1, filtre: 3200, att: .02}); return x + d }, t) }),
+    pop: fx(t => note(320, t, .09, {o: 'sine', v: .25, vers: 900})),
+    piece: fx((t, n = 0) => { note(988 * (1 + n * .06), t, .07, {v: .06}); note(1319 * (1 + n * .06), t + .07, .25, {v: .06}) }),
+    tic: fx((t, fort) => note(fort ? 1250 : 900, t, .045, {o: 'triangle', v: fort ? .35 : .16})),
+    bois: fx(t => note(1500, t, .03, {o: 'triangle', v: .22, vers: 700})),
+    tampon: fx((t, oui) => { note(150, t, .14, {o: 'sine', v: .6, vers: 50}); bruit(t, .06, {f: 900, v: .4}); (oui ? [12, 19] : [3, -3]).forEach((n, i) => note(hz(n + 12), t + .1 + i * .11, .22, {v: .07, filtre: 3000})) }),
+    liquide: fx((t, d = 1.4) => { for (let i = 0; i < 16; i++) { const x = t + i * d / 16 + Math.random() * .04, f = 260 + i * 28 + Math.random() * 90; note(f, x, .07, {o: 'sine', v: .09, vers: f * 1.7}) } }),
+    galop: fx(t => { note(190, t, .05, {o: 'sine', v: .25, vers: 90}) }),
+  };
+})();
+window.Son = Son; // la page du mode test y accède

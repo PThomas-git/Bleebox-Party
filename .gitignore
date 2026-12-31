@@ -1,0 +1,5 @@
+# tes cartes et tes réglages restent chez toi
+cartes/
+perso.txt
+__pycache__/
+*.tmp

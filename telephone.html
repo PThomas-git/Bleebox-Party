@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bleebox @SOUS@</title>
+<link rel="icon" href="/logo.svg">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Lilita+One&amp;family=Bangers&amp;family=Press+Start+2P&amp;family=Rye&amp;family=Lobster&amp;family=Patrick+Hand&amp;family=Grenze+Gotisch:wght@700&amp;family=Special+Elite&amp;family=Limelight&amp;family=Pacifico&amp;display=swap"><style>
+:root{--n:#16102b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--fond);color:var(--txt);font:400 20px/1.25 var(--police);display:flex;flex-direction:column;overscroll-behavior:none}
+#deco{position:fixed;inset:0;z-index:-1}
+#deco svg{width:100%;height:100%;display:block}
+header{background:var(--moi);color:var(--n);border-bottom:5px solid var(--n);padding:calc(6px + env(safe-area-inset-top)) 16px 6px;display:flex;align-items:center;gap:10px;font:400 22px/1 'Lilita One',system-ui,sans-serif}
+header[hidden]{display:none}
+#tete .mo{width:38px;color:#fff!important}
+#score{margin-left:auto}
+#temps{height:9px;background:var(--bord);transform-origin:left;transform:scaleX(0);flex:none}
+main{flex:1;min-height:0;overflow:auto;padding:16px 16px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;max-width:560px;width:100%;margin:0 auto}
+h1{font-size:28px;line-height:1.12;margin:0;font-weight:400;overflow-wrap:anywhere;text-wrap:balance;text-align:center;background:var(--pan);color:var(--pantxt);border-bottom:5px solid var(--bord);padding:14px 16px 12px;margin:-16px -16px 6px}
+p{margin:0}p:empty:not(.err){display:none}
+.centre{margin:auto 0;text-align:center;display:flex;flex-direction:column;gap:16px;align-items:center}
+.centre h1,.centre>p:not(.err),.gg{background:none;border:0;padding:0;margin:0;color:#fff;-webkit-text-stroke:8px var(--n);paint-order:stroke fill;stroke-linejoin:round}
+.centre h1{font-size:40px}
+.centre .mo{width:min(46vw,200px)}
+.centre>p:not(.err){font-size:23px}
+button,input,textarea,select{font:inherit;border-radius:18px;width:100%;border:5px solid var(--bord)}
+input,textarea,select{background:#fff;color:#16102b;padding:12px;border-width:3px;border-radius:8px;box-shadow:inset 0 5px 0 #16102b26;font-family:'Patrick Hand',system-ui,sans-serif;font-size:22px}
+textarea{resize:none;height:118px}
+button{background:var(--btn);color:var(--btntxt);padding:14px;font-size:23px;min-height:62px;touch-action:manipulation;overflow-wrap:anywhere;box-shadow:0 7px 0 var(--bord);margin-bottom:7px}
+button:active{transform:translateY(6px);box-shadow:0 1px 0 var(--bord)}
+button:disabled{opacity:.35}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:4px solid #fff;outline-offset:2px}
+.opts{display:flex;flex-direction:column;gap:10px}
+.opts.gr{display:grid;grid-template-columns:1fr 1fr}
+.opts .m{display:grid;justify-items:center;gap:2px;padding:8px;color:var(--n);border-color:var(--n);font:400 21px/1.1 'Lilita One',system-ui,sans-serif}
+.opts .m .mo{width:62px;color:#fff}
+.opts .m[aria-pressed=true]{outline:7px solid #fff}
+.opts .i{display:grid;justify-items:center;padding:8px}
+.ic{width:104px;height:104px;overflow:visible}
+.opts .i .ic{width:min(34vw,150px);height:min(34vw,150px)}
+.err:not(:empty){background:#c4001f;color:#fff;border-radius:12px;padding:8px 12px;text-align:center;font-family:system-ui,sans-serif;font-size:17px}
+.err.ok:not(:empty){background:#14803d}
+.gros{flex:1;min-height:260px;font-size:44px;line-height:1.1;border-radius:32px;user-select:none;-webkit-user-select:none}
+.go{background:#1fae57;color:#fff}.stop{background:#ff2f4e;color:#fff}
+canvas{width:100%;aspect-ratio:1;background:#fff;border:5px solid var(--bord);border-radius:8px;touch-action:none;display:block;flex:none}
+.outils{display:flex;gap:8px}
+.outils button{min-height:50px;padding:0;font-size:18px;border-width:4px}
+.outils [data-c]{font-size:0}
+.outils button[aria-pressed=true]{outline:4px solid #ff4fa3}
+.outils .ic{width:34px;height:34px;display:block;margin:auto}
+.pas{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pas button{font-size:60px;min-height:240px;user-select:none;-webkit-user-select:none}
+.pas .on{background:#1fae57}
+.rouge{margin:auto;width:min(80vw,340px);height:min(80vw,340px);border-radius:50%;background:#ff2f4e;color:#fff;border:12px solid #fff;font-size:26px}
+.et{list-style:none;margin:0;padding:4px 14px;background:#fff;border-radius:6px}
+.et li{display:flex;align-items:center;gap:12px;color:var(--n);padding:8px 0;font:400 21px/1.12 'Lilita One',system-ui,sans-serif}
+.et li+li{border-top:3px dotted #16102b55}
+.et .ic{width:62px;height:62px;flex:none}
+.gg{text-align:center;-webkit-text-stroke-width:6px;font:400 19px/1.2 'Lilita One',system-ui,sans-serif}
+#pret{min-height:110px;max-height:220px;margin-top:auto}
+/* une vraie carte à jouer : catégorie en haut, texte au milieu */
+.carte{background:#fff;color:var(--n);border-radius:18px;box-shadow:0 0 0 5px var(--n),9px 11px 0 5px #16102b66;transform:rotate(-1.5deg);overflow:hidden;display:flex;flex-direction:column;margin:6px 5px 14px}
+.carte label{display:flex;align-items:center;gap:8px;background:#ff4fa3;padding:6px 14px}
+.carte .ic{width:44px;height:44px;flex:none}
+.carte select{border:0;background:none;box-shadow:none;padding:6px 0;font:400 23px/1.2 'Lilita One',system-ui,sans-serif}
+.carte textarea{border:0;box-shadow:none;border-radius:0;height:130px;padding:14px 18px 4px;font-size:25px;text-align:center}
+.carte textarea:focus-visible{outline:0}
+#aide{padding:0 18px 12px;text-align:center;font:italic 15px/1.3 system-ui,sans-serif;color:#5b5470}
+.logo{width:min(100%,380px);overflow:visible}
+.centre>.mo,.i .ic,.m .mo{animation:arrive .45s cubic-bezier(.2,1.6,.4,1) backwards}
+.m:nth-child(2) .mo{animation-delay:.06s}.m:nth-child(3) .mo{animation-delay:.12s}.m:nth-child(4) .mo{animation-delay:.18s}.m:nth-child(n+5) .mo{animation-delay:.24s}
+@keyframes arrive{from{transform:scale(.2) rotate(-14deg)}}
+#pret,.gros.go{animation:appel 1.1s infinite alternate ease-in-out}
+@keyframes appel{to{transform:scale(1.025)}}
+button:active{animation:none!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+[hidden]{display:none!important}
+@media (max-height:740px){.opts .m .mo{width:44px}.opts .m{padding:4px}.gros{min-height:200px}}
+form{display:flex;flex-direction:column;gap:12px;width:100%}
+#perdu{position:fixed;inset:auto 0 0;background:#c4001f;color:#fff;text-align:center;padding:10px;font-family:system-ui,sans-serif}
+#perdu[hidden]{display:none}
+[data-s=arcade]{font-size:14px;line-height:1.5}
+[data-s=arcade] h1{font-size:17px;line-height:1.5}[data-s=arcade] .centre h1{font-size:22px}
+[data-s=arcade] button:not(.m){font-size:16px}[data-s=arcade] .gros{font-size:28px}[data-s=arcade] .pas button{font-size:72px}[data-s=arcade] .rouge{font-size:20px}
+[data-s=arcade] :is(h1,button:not(.rouge)){border-radius:0}
+[data-s=polar] h1,[data-s=comics] h1{border-radius:0}
+[data-s=tarot] :is(h1,button){font-weight:700}
+[data-s=voyage] h1{font-family:system-ui,Roboto,sans-serif;font-weight:800;font-size:40px}
+[data-s=bistrot] h1,[data-s=love] :is(h1,button){font-family:'Patrick Hand',system-ui,sans-serif}
+</style>
+</head>
+<body>
+<div id="deco"></div>
+<header id="tete" hidden><span id="bete"></span><span id="nom"></span><span id="score"></span></header>
+<div id="temps"></div>
+<main id="m"></main>
+<div id="perdu" hidden>Connexion perdue, on réessaie…</div>
+<script src="/commun.js"></script>
+<script>
+const m = $('#m');
+let mem = {};
+const lit = k => { try { return localStorage.getItem(k) } catch { return mem[k] } };
+const ecrit = (k, v) => { try { localStorage.setItem(k, v) } catch { mem[k] = v } };
+const essai = new URLSearchParams(location.search).get('essai'); // téléphone du mode test
+let pid = essai ?? lit('pid'), vue = null, cle = '', minuteurs = [], relance = false;
+const dans = (f, t) => minuteurs.push(setTimeout(f, t));
+
+async function post(url, d) {
+  const r = await fetch('/api/' + url, {method: 'POST', body: JSON.stringify({pid, ...d})});
+  return r.json();
+}
+let moi = null;
+function centre(t, s = '') { m.innerHTML = `<div class="centre">${moi ? monstre(moi) : ''}<h1>${esc(t)}</h1><p>${esc(s)}</p></div>` }
+
+function accueil() {
+  if (essai !== null) { $('#tete').hidden = true; cle = 'accueil'; moi = null; habille('monstre', 360, 720); m.innerHTML = `<div class="centre">${logo('')}<h1>Ton téléphone</h1></div>`; return }
+  $('#tete').hidden = true; cle = 'accueil'; habille('monstre', 360, 720);
+  m.innerHTML = `<form class="centre">${logo('@SOUS@')}
+    <input id="n" aria-label="Ton prénom" placeholder="Ton prénom" maxlength="12" autocomplete="off" required>
+    <button>Entrer</button><p class="err" role="alert"></p></form>`;
+  $('form').onsubmit = async e => {
+    e.preventDefault();
+    try {
+      const r = await post('rejoint', {nom: $('#n').value});
+      if (r.erreur) return $('.err').textContent = r.erreur;
+      pid = r.pid; ecrit('pid', pid); boucle();
+    } catch { $('.err').textContent = 'Pas de réponse du PC. Vérifie le Wi-Fi.' }
+  };
+}
+
+async function envoie(a) {
+  const id = vue.id;
+  for (let k = 0; k < 4; k++) {
+    try {
+      const r = await post('repond', {vid: id, a});
+      if (vue.id !== id) return;
+      const e = $('.err');
+      if (r.erreur) { if (e) e.textContent = r.erreur; m.querySelectorAll('button[data-env]').forEach(b => b.disabled = false) }
+      return;
+    } catch { await new Promise(r => setTimeout(r, 500)) }
+  }
+}
+
+const tete = o => monstre({...o, couleur: '#fff'});
+const CRAIE = ['#1b1325', '#e23b1c', '#2f6bff', '#12a36d', '#ffc21a', '#ffffff'];
+function trace(x, t) {
+  x.strokeStyle = CRAIE[t.c]; x.lineWidth = t.w * 2; x.lineCap = x.lineJoin = 'round'; x.beginPath();
+  for (let i = 0; i + 1 < t.p.length; i += 2) x[i ? 'lineTo' : 'moveTo'](t.p[i] * 2, t.p[i + 1] * 2);
+  if (t.p.length === 2) x.lineTo(t.p[0] * 2 + .1, t.p[1] * 2);
+  x.stroke();
+}
+const vues = {
+  pret(v) {
+    m.innerHTML = `<h1>${esc(v.nom)}</h1><ol class="et">${v.etapes.map(x => `<li>${icone(x.ic)}<span>${esc(x.txt)}</span></li>`).join('')}</ol>${v.gage ? `<p class="gg">Gage : ${esc(v.gage)}</p>` : ''}<button class="gros go" id="pret">Prêt !</button>`;
+    $('#pret').onclick = () => { $('#pret').disabled = true; envoie(1) };
+  },
+  lance() {
+    m.innerHTML = `<div class="centre">${icone('jetons')}</div><button class="gros">Lance la roue !</button>`;
+    $('.gros').onclick = () => { $('.gros').disabled = true; envoie(1) };
+  },
+  bouton(v) {
+    m.innerHTML = `<button class="rouge">ENCAISSER</button>`;
+    $('.rouge').onpointerdown = () => post('live', {vid: v.id, a: 1}).catch(() => {});
+  },
+  pas(v) {
+    m.innerHTML = `<div class="pas"><button aria-label="Gauche">G</button><button aria-label="Droite">D</button></div>`;
+    const b = [...m.querySelectorAll('button')]; let n = 0, tour = 0, t0 = 0, bloque = 0, fini = false;
+    const montre = () => b.forEach((x, k) => x.classList.toggle('on', k === tour));
+    montre(); minuteurs.push(setInterval(() => { if (n && !fini) post('live', {vid: v.id, a: n}).catch(() => {}) }, 300));
+    b.forEach((x, k) => x.onpointerdown = () => {
+      const t = performance.now(); if (fini || t < bloque) return;
+      t0 ||= t;
+      if (k !== tour) { bloque = t + 700; navigator.vibrate?.(150); x.classList.add('stop'); dans(() => x.classList.remove('stop'), 700); return }
+      n++; tour = 1 - tour; montre();
+      if (n >= v.but) { fini = true; post('live', {vid: v.id, a: n}).catch(() => {}); envoie((t - t0) / 1000) }
+    });
+  },
+  mise(v) {
+    let c = null, mi = 100;
+    m.innerHTML = `<h1>Sur qui ?</h1><div class="opts gr">${v.options.map(o => `<button class="m" data-i="${o.i}" aria-pressed="false" style="background:${o.couleur}">${tete(o)}${esc(o.txt)}</button>`).join('')}</div>
+      <div class="outils">${[50, 100, 200, 400].map(x => `<button data-m="${x}" aria-pressed="${x === 100}">${x}</button>`).join('')}</div>
+      <p id="risque" style="text-align:center;min-height:1.3em;font-size:22px"></p><button id="ok" data-env disabled>Miser</button><button id="non" data-env>Me planquer, −50</button><p class="err" role="alert"></p>`;
+    const dit = () => {
+      m.querySelectorAll('[data-i]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.i === c));
+      m.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.m === mi));
+      $('#ok').disabled = c === null; $('#risque').textContent = `Cible : ${mi / 25} tickets, toi : ${mi / 50}`;
+    };
+    dit();
+    m.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { c = +b.dataset.i; dit() });
+    m.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { mi = +b.dataset.m; dit() });
+    $('#ok').onclick = () => { m.querySelectorAll('button').forEach(b => b.disabled = true); envoie({c, m: mi}) };
+    $('#non').onclick = () => { m.querySelectorAll('button').forEach(b => b.disabled = true); envoie({c: null}) };
+  },
+  attente: v => centre(v.txt),
+  secret: v => centre(v.txt, v.sous),
+  salon(v) {
+    m.innerHTML = `<div class="centre">${monstre(moi)}<h1>C'est toi.</h1></div><button id="ouvre">Inventer une carte</button>
+      <form hidden><div class="carte"><label><span id="ic"></span><select aria-label="Type de carte">${Object.entries(v.cats).map(([k, c]) => `<option value="${k}">${esc(c.nom)}</option>`).join('')}</select></label>
+      <textarea maxlength="300" aria-label="Ta carte"></textarea><p id="aide"></p></div>
+      <button>Ajouter au jeu</button><p class="err" role="status"></p></form>`;
+    const f = $('form'), t = $('textarea'), dit = (x, ok) => { $('.err').textContent = x; $('.err').classList.toggle('ok', !!ok) };
+    const choisi = () => { const c = v.cats[$('select').value]; t.placeholder = c.ex; $('#aide').textContent = c.aide; $('#ic').innerHTML = icone(c.ic) };
+    $('select').onchange = choisi; choisi(); t.oninput = () => dit('');
+    $('#ouvre').onclick = () => { f.hidden = false; $('#ouvre').hidden = true; m.querySelector('.centre').hidden = true };
+    t.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); f.requestSubmit() } };
+    f.onsubmit = async e => {
+      e.preventDefault();
+      try {
+        const r = await post('perso', {genre: $('select').value, txt: t.value});
+        dit(r.erreur || 'Ajoutée !', !r.erreur); if (!r.erreur) t.value = '';
+      } catch { dit('Pas envoyé, réessaie.') }
+    };
+  },
+  texte(v) {
+    m.innerHTML = `<h1>${esc(v.titre)}</h1>${v.dessin ? '<canvas width="800" height="800" style="width:min(100%,44vh);margin:0 auto"></canvas>' : ''}<form><textarea maxlength="${v.max}" placeholder="${esc(v.place)}" aria-label="Ta réponse"></textarea>
+      <button data-env>Envoyer</button><p class="err" role="alert"></p></form>`;
+    $('form').onsubmit = e => { e.preventDefault(); $('button').disabled = true; envoie($('textarea').value) };
+    if (v.dessin) v.dessin.forEach(t => trace($('canvas').getContext('2d'), t));
+    $('textarea').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('form').requestSubmit() } };
+  },
+  choix(v) {
+    m.innerHTML = `<h1>${esc(v.titre)}</h1><div class="opts ${v.options.some(o => o.couleur) ? 'gr' : ''}">${v.options.map((o, k) =>
+      `<button ${o.non ? 'disabled' : 'data-env'} data-k="${k}" ${o.couleur ? `class="m" style="background:${o.couleur}"` : o.ic ? 'class="i"' : ''}>${o.couleur ? tete(o) : icone(o.ic)}<span>${esc(o.txt)}</span></button>`).join('')}</div><p class="err" role="alert"></p>`;
+    $('.opts').onclick = e => {
+      const b = e.target.closest('button[data-env]'); if (!b || b.disabled) return;
+      m.querySelectorAll('button').forEach(x => x.disabled = true); envoie(+b.dataset.k);
+    };
+  },
+  patate(v) {
+    m.innerHTML = `<div style="text-align:center">${icone('patate')}</div><div class="opts gr">${v.options.map(o =>
+      `<button class="m" data-i="${o.i}" style="background:${o.couleur}">${tete(o)}${esc(o.txt)}</button>`).join('')}</div>`;
+    navigator.vibrate?.(200);
+    $('.opts').onclick = e => { const b = e.target.closest('button'); if (b) post('live', {vid: v.id, a: +b.dataset.i}).catch(() => {}) };
+  },
+  tape(v) {
+    m.innerHTML = `<button class="gros stop">TAPOTE !</button>`;
+    const b = $('.gros'); let n = 0, fini = false, debut = false, envoi;
+    b.onpointerdown = () => {
+      if (fini) return;
+      if (!debut) {
+        debut = true;
+        envoi = setInterval(() => post('live', {vid: v.id, a: n}).catch(() => {}), 300); minuteurs.push(envoi);
+        dans(() => { fini = true; clearInterval(envoi); b.disabled = true; envoie(n) }, v.secs * 1000);
+      }
+      b.textContent = ++n;
+    };
+  },
+  reflexe(v) {
+    m.innerHTML = `<button class="gros">Attends…</button>`;
+    const b = $('.gros'); let go = 0, fini = false;
+    const fin = (a, t) => { if (fini) return; fini = true; b.textContent = t; b.className = 'gros'; dans(() => envoie(a), 500) };
+    for (const e of v.etapes) dans(() => {
+      if (fini) return;
+      b.textContent = e.txt; b.className = 'gros ' + (e.go ? 'go' : e.txt === 'Attends…' ? '' : 'stop');
+      if (e.go) { go = performance.now(); dans(() => fin(3000, 'Tu dors ?'), 3000) }
+    }, e.t);
+    b.onpointerdown = () => go ? fin(Math.min(3000, performance.now() - go), Math.round(performance.now() - go) + ' ms') : fin(-1, 'Trop tôt !');
+  },
+  chrono(v) {
+    m.innerHTML = `<h1>Arrête à ${v.cible} secondes</h1><button class="gros go">Lancer</button>`;
+    const b = $('.gros'); let t0 = 0, fini = false, it;
+    b.onpointerdown = () => {
+      if (fini) return;
+      if (!t0) {
+        t0 = performance.now(); b.className = 'gros stop';
+        it = setInterval(() => {
+          const s = (performance.now() - t0) / 1000;
+          b.textContent = s < 2 ? s.toFixed(1) : 'STOP';
+          if (s >= 2) clearInterval(it);
+        }, 100); minuteurs.push(it);
+      } else if (performance.now() - t0 > 600) {
+        fini = true; clearInterval(it);
+        const s = (performance.now() - t0) / 1000;
+        b.textContent = s.toFixed(2) + ' s'; dans(() => envoie(Math.min(60, s)), 1200);
+      }
+    };
+  },
+  dessin(v) {
+    const C = CRAIE, N = ['noir', 'rouge', 'bleu', 'vert', 'jaune', 'gomme'];
+    m.innerHTML = `<h1>${esc(v.titre)}</h1><canvas width="800" height="800"></canvas>
+      <div class="outils">${C.map((c, k) => `<button aria-label="${N[k]}" aria-pressed="${!k}" data-c="${k}" style="background:${c};color:#1b1325">${k == 5 ? '<svg class="ic" viewBox="0 0 34 34"><path d="M4 22L18 8L30 18L18 30H12Z" fill="#ff8fc0" stroke="#16102b" stroke-width="3"/></svg>' : ''}</button>`).join('')}</div>
+      <div class="outils"><button id="annule">Annuler</button><button id="fin" data-env>Terminé</button></div><p class="err" role="alert"></p>`;
+    const cv = $('canvas'), x = cv.getContext('2d'); let traits = [], cur = null, c = 0;
+    const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 400, (e.clientY - r.top) / r.height * 400].map(n => Math.max(0, Math.min(400, Math.round(n)))) };
+    cv.onpointerdown = e => { e.preventDefault(); try { cv.setPointerCapture(e.pointerId) } catch {} cur = {c, w: c == 5 ? 26 : 5, p: pos(e)}; traits.push(cur); trace(x, cur) };
+    cv.onpointermove = e => {
+      if (!cur) return;
+      const q = pos(e), n = cur.p.length;
+      if (Math.hypot(q[0] - cur.p[n - 2], q[1] - cur.p[n - 1]) < 2) return;
+      cur.p.push(...q); trace(x, {...cur, p: cur.p.slice(-4)});
+    };
+    cv.onpointerup = cv.onpointercancel = () => cur = null;
+    m.querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
+      c = +b.dataset.c; m.querySelectorAll('[data-c]').forEach(o => o.setAttribute('aria-pressed', o === b));
+    });
+    $('#annule').onclick = () => { traits.pop(); x.clearRect(0, 0, 800, 800); traits.forEach(t => trace(x, t)) };
+    $('#fin').onclick = () => { $('#fin').disabled = true; envoie(traits) };
+    // envoi automatique juste avant la fin du temps
+    vues.dessin.auto = () => { if (traits.length && !$('#fin').disabled) $('#fin').click() };
+  },
+};
+
+function affiche(d) {
+  vue = d.vue; moi = d.moi; habille(vue.style, 360, 720);
+  $('#tete').hidden = false;
+  $('#nom').textContent = d.moi.nom; $('#score').textContent = String(d.moi.score).replace('-', '−');
+  if ($('#bete').dataset.i !== String(d.moi.i)) { $('#bete').dataset.i = d.moi.i; $('#bete').innerHTML = monstre(d.moi) }
+  document.documentElement.style.setProperty('--moi', d.moi.couleur);
+  const passif = ['attente', 'salon', 'secret'].includes(vue.type);
+  const envoye = d.fini && !passif;
+  const k = vue.id + (envoye ? 'ok' : '');
+  if (k !== cle) {
+    cle = k; minuteurs.forEach(t => { clearTimeout(t); clearInterval(t) }); minuteurs = [];
+    m.scrollTop = 0;
+    if (envoye) centre(vue.type === 'pret' ? 'Prêt !' : 'Envoyé !');
+    else { vues[vue.type](vue); if (!passif) navigator.vibrate?.(60) }
+  }
+  clearTimeout(affiche.auto);
+  const b = $('#temps');
+  b.getAnimations?.().forEach(a => a.cancel());
+  if (d.reste && !passif && !envoye) {
+    if (d.pause) b.style.transform = `scaleX(${d.reste / d.duree})`;
+    else {
+      b.style.transform = '';
+      b.animate?.([{transform: `scaleX(${d.reste / d.duree})`}, {transform: 'scaleX(0)'}], d.reste * 1000);
+      if (vue.type === 'dessin') affiche.auto = setTimeout(() => vues.dessin.auto(), Math.max(0, d.reste * 1000 - 1200));
+    }
+  } else b.style.transform = '';
+}
+
+async function boucle() {
+  if (relance) return; relance = true;
+  let v = 0;
+  while (pid) {
+    try {
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
+      const r = await fetch(`/api/etat?qui=${encodeURIComponent(pid)}&v=${v}`, {signal: ctl.signal});
+      const d = await r.json(); clearTimeout(t);
+      $('#perdu').hidden = true;
+      if (d.inconnu) { pid = null; break }
+      v = d.v; affiche(d);
+    } catch (e) { $('#perdu').hidden = false; v = 0; await new Promise(r => setTimeout(r, 1000)) }
+  }
+  relance = false; accueil();
+}
+pid ? boucle() : accueil();
+</script>
+</body>
+</html>
