@@ -119,6 +119,7 @@ main.s2 .opts .m .mo{width:28px}main.s2 .opts .m{font-size:16px}main.s2 .opts.gr
 main.s2 canvas.vu{width:min(100%,22vh)}main.s2 #ok,main.s2 #non{min-height:46px;padding:5px;font-size:19px}main.s2 #risque{font-size:17px!important}main.s2>div>.ic{width:50px;height:50px}main.s2 .dit{font-size:15px}
 main canvas:not(.vu){width:min(100%,100dvh - 330px);margin:0 auto}
 #pret,main>.centre~#ok{position:sticky;bottom:0;z-index:1}
+#retour{background:#fff;color:#16102b;font-size:20px;min-height:50px;padding:8px}
 </style>
 </head>
 <body>
@@ -144,6 +145,20 @@ async function post(url, d) {
   return r.json();
 }
 let moi = null;
+/* décorations : un seul envoi à la fois, toujours le dernier choix ; tant qu'il n'est pas confirmé, c'est le téléphone qui a raison */
+let voulu = null, local = null, sur = 0, envoiDeco = false;
+async function envoieDeco(fini) {
+  voulu = local = {deco: moi.deco, couleur: moi.couleur}; ecrit('deco', JSON.stringify(local));
+  if (envoiDeco) return; envoiDeco = true;
+  while (voulu && pid) {
+    const x = voulu;
+    try {
+      const r = await post('deco', x);
+      if (voulu === x) { voulu = null; sur = performance.now() + 1500; if (r.libres) { local = {deco: r.deco, couleur: r.couleur}; fini(r) } }
+    } catch { await new Promise(r => setTimeout(r, 400)) }
+  }
+  envoiDeco = false;
+}
 function centre(t, s = '', tv = false) { m.innerHTML = `<div class="centre">${tv ? icone('tv', 'tele') : moi ? monstre(moi) : ''}<h1>${esc(t)}</h1><p>${esc(s)}</p></div>` }
 
 function accueil() {
@@ -237,10 +252,10 @@ const vues = {
     m.innerHTML = `<div class="centre"><div class="miroir"><div class="blee"></div>${['Chapeau', 'Visage', 'Couleur'].map((t, k) => `<button data-l="${k}" data-d="-1" aria-label="${t} précédent">◀</button><span>${t}</span><button data-l="${k}" data-d="1" aria-label="${t} suivant">▶</button>`).join('')}</div></div><button id="ouvre">Inventer une carte</button>
       <form hidden><div class="carte"><label><span id="ic"></span><select aria-label="Type de carte">${Object.entries(v.cats).map(([k, c]) => `<option value="${k}">${esc(c.nom)}</option>`).join('')}</select><svg class="fl" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="19" fill="#fff" stroke="#16102b" stroke-width="4"/><path d="M12 18l10 10 10-10" fill="none" stroke="#16102b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg></label>
       <textarea maxlength="300" aria-label="Ta carte"></textarea><p id="aide"></p></div>
-      <button>Ajouter au jeu</button><p class="err" role="status"></p></form>`;
+      <button>Ajouter au jeu</button><p class="err" role="status"></p><button type="button" id="retour">◀ Retour</button></form>`;
     let libres = null; const noms = m.querySelectorAll('.miroir span');
-    const mire = () => { $('.blee').innerHTML = monstre(moi); $('#bete').innerHTML = monstre(moi); document.documentElement.style.setProperty('--moi', moi.couleur); noms[0].textContent = moi.deco[0] ? CHAPEAUX[moi.deco[0]][0] : 'Chapeau'; noms[1].textContent = moi.deco[1] ? VISAGES[moi.deco[1]][0] : 'Visage' };
-    const pare = async () => { mire(); ecrit('deco', JSON.stringify({deco: moi.deco, couleur: moi.couleur})); try { const r = await post('deco', {deco: moi.deco, couleur: moi.couleur}); if (r.libres) { libres = r.libres; if (moi.couleur !== r.couleur) { moi.couleur = r.couleur; mire() } } } catch {} };
+    const mire = () => { if (!$('.blee')) return; $('.blee').innerHTML = monstre(moi); $('#bete').innerHTML = monstre(moi); document.documentElement.style.setProperty('--moi', moi.couleur); noms[0].textContent = moi.deco[0] ? CHAPEAUX[moi.deco[0]][0] : 'Chapeau'; noms[1].textContent = moi.deco[1] ? VISAGES[moi.deco[1]][0] : 'Visage' };
+    const pare = () => { mire(); envoieDeco(r => { libres = r.libres; if (moi.couleur !== r.couleur) { moi.couleur = r.couleur; mire() } }) };
     mire();
     if (essai === null) { let g = null; try { g = JSON.parse(lit('deco')) } catch {} if (g?.deco && String(g.deco) !== String(moi.deco) && !moi.deco[0] && !moi.deco[1]) moi = {...moi, ...g}; pare() }
     $('.miroir').onclick = e => {
@@ -252,7 +267,10 @@ const vues = {
     const f = $('form'), t = $('textarea'), dit = (x, ok) => { $('.err').textContent = x; $('.err').classList.toggle('ok', !!ok) };
     const choisi = () => { const c = v.cats[$('select').value]; t.placeholder = c.ex; $('#aide').textContent = c.aide; $('#ic').innerHTML = icone(c.ic) };
     $('select').onchange = choisi; choisi(); t.oninput = () => dit('');
-    $('#ouvre').onclick = () => { f.hidden = false; $('#ouvre').hidden = true; m.querySelector('.centre').hidden = true };
+    const montre = oui => { f.hidden = !oui; $('#ouvre').hidden = oui; m.querySelector('.centre').hidden = oui; dit(''); m.scrollTop = 0; tasse() };
+    $('#ouvre').onclick = () => { montre(true); history.pushState({carte: 1}, '') };
+    $('#retour').onclick = () => { montre(false); if (history.state?.carte) history.back() };
+    onpopstate = () => { if (f.isConnected) montre(false) }; // le bouton retour du téléphone marche aussi
     t.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); f.requestSubmit() } };
     f.onsubmit = async e => {
       e.preventDefault();
@@ -282,7 +300,13 @@ const vues = {
     m.innerHTML = `<div style="text-align:center">${icone('patate')}</div><div class="opts gr">${v.options.map(o =>
       `<button class="m" data-i="${o.i}" style="background:${o.couleur}">${tete(o)}${esc(o.txt)}</button>`).join('')}</div>`;
     navigator.vibrate?.(200);
-    $('.opts').onclick = e => { const b = e.target.closest('button'); if (b) post('live', {vid: v.id, a: +b.dataset.i}).catch(() => {}) };
+    let parti = false;
+    $('.opts').onclick = async e => {
+      const b = e.target.closest('button'), l = m.querySelectorAll('button'); if (!b || parti) return; parti = true;
+      l.forEach(x => x.style.opacity = x === b ? 1 : .3); // réaction immédiate, puis on insiste si le Wi-Fi a raté l'envoi
+      for (let k = 0; k < 5 && vue.id === v.id; k++) { try { await post('live', {vid: v.id, a: +b.dataset.i}); break } catch { await new Promise(r => setTimeout(r, 150)) } }
+      setTimeout(() => { parti = false; l.forEach(x => x.style.opacity = 1) }, 500);
+    };
   },
   tape(v) {
     m.innerHTML = `<button class="gros stop">TAPOTE !</button>`;
@@ -358,6 +382,7 @@ function tasse() {
 }
 document.fonts?.addEventListener('loadingdone', tasse);
 function affiche(d) {
+  if (local && (voulu || performance.now() < sur)) Object.assign(d.moi, local);
   vue = d.vue; moi = d.moi; habille(vue.style, 360, 720);
   $('#tete').hidden = false;
   $('#nom').textContent = d.moi.nom; $('#score').textContent = String(d.moi.score).replace('-', '−');
@@ -401,10 +426,11 @@ async function boucle() {
     await visible();
     try {
       const ctl = requete = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
-      const r = await fetch(`/api/etat?qui=${encodeURIComponent(pid)}&v=${v}`, {signal: ctl.signal});
+      const r = await fetch(`/api/etat?qui=${encodeURIComponent(pid)}&v=${v}&m=1`, {signal: ctl.signal});
       const d = await r.json(); clearTimeout(t);
       $('#perdu').hidden = true;
       if (d.inconnu) { pid = null; break }
+      if (d.meme) continue;
       v = d.v; affiche(d);
     } catch (e) { v = 0; if (document.hidden) continue; $('#perdu').hidden = false; await new Promise(r => setTimeout(r, 1000)) }
   }

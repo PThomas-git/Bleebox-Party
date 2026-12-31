@@ -111,6 +111,7 @@ class Partie:
         self.version = 1
         self.compteur = 0
         self.joueurs = {}
+        self.vif = False  # jeu de vitesse en cours ou imminent
         self.faire = ""  # ce que les téléphones demandent en ce moment, rappelé sur l'écran
         self.partie = None  # {"manche", "total"} pendant les manches : ce que règle le menu
         self.finir, self.suivant = False, False
@@ -1085,7 +1086,7 @@ class Partie:
     def m_patate(self):
         self.titre("Patate chaude", "", "arcade", "patate", True)
         js = self.actifs()
-        etat = {"qui": random.choice(self.prets(js))}
+        etat = {"qui": None, "rab": 5 / self.vitesse}
 
         def donne(j, de=None):
             etat["qui"] = j
@@ -1095,10 +1096,15 @@ class Partie:
                     self.vue(x, {"type": "patate", "faire": "T'as la bombe ! Touche un nom", "options": [
                         y.id()
                         for y in autres if y is not de or len(autres) < 3]})
-                elif x is de or x.vue.get("type") != "attente":
+                elif x is de or x.vue.get("txt") != "Ouf. Pas toi.":
                     self.vue(x, {"type": "attente", "txt": "Ouf. Pas toi."})
                     x.fini = True
             self.data = {"qui": j.id()}
+            if self.fin:  # jamais d'explosion avant d'avoir vu qu'on a la bombe
+                rab = min(etat["rab"], 1.5 / self.vitesse - (self.fin - time.time()))
+                if rab > 0:
+                    self.fin += rab
+                    etat["rab"] -= rab
 
         def live(j, a):
             cible = next((x for x in js if x.i == int(a)), None)
@@ -1111,16 +1117,18 @@ class Partie:
             if j.dort and reste:  # la patate ne reste pas chez un endormi
                 donne(random.choice(reste))
                 self.bump()
-        self.attente("Ouf. Pas toi.")
-        self.montre("patate")
-        with cond:
-            donne(etat["qui"])
-            self.live = live
-            self.bump()
         try:
+            self.vif = True
+            self.attente("La bombe arrive…")
+            self.montre("patate")
+            self.boucle(1.5, lambda: False, cache=True)
+            with cond:
+                donne(random.choice(self.prets(js)))
+                self.live = live
+                self.bump()
             self.boucle(random.uniform(14, 30), saute, cache=True)
         finally:
-            self.live = None
+            self.live, self.vif = None, False
         with cond:
             perdu = etat["qui"]
         self.attente("BOUM")
@@ -1520,7 +1528,9 @@ G = Partie()
 
 class Requete(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
-    timeout = 60
+    timeout = 300  # une connexion gardée ouverte évite d'en refaire une à chaque appui
+    disable_nagle_algorithm = True  # sinon une petite réponse peut attendre 40 à 200 ms
+    wbufsize = -1  # en-têtes et corps partent dans le même paquet (vidé par envoie)
 
     def log_message(self, *a):
         pass
@@ -1534,6 +1544,7 @@ class Requete(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(corps)
+        self.wfile.flush()
 
     def do_GET(self):
         try:
@@ -1580,7 +1591,7 @@ class Requete(BaseHTTPRequestHandler):
 
     def etat(self, q):
         qui, v = q.get("qui", [""])[0], q.get("v", ["0"])[0]
-        fin = time.time() + (10 if qui == "ecran" else 5)
+        debut = time.time()
         with cond:
             if qui in G.joueurs:
                 G.joueurs[qui].revient()
@@ -1588,8 +1599,11 @@ class Requete(BaseHTTPRequestHandler):
                 if qui != "ecran" and qui not in G.joueurs:
                     d = {"inconnu": True}
                     break
-                if G.cle(qui) != v or time.time() >= fin:
-                    d = G.etat(qui)
+                # jeu de vitesse : réponses très rapprochées, pour que le Wi-Fi du téléphone ne s'endorme pas
+                fin = debut + (10 if qui == "ecran" else .15 if G.vif or G.live else 5)
+                change = G.cle(qui) != v
+                if change or time.time() >= fin:
+                    d = G.etat(qui) if change or "m" not in q else {"v": v, "meme": True}
                     break
                 cond.wait(max(0.01, fin - time.time()))
         self.envoie(d)
