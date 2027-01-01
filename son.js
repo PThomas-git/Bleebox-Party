@@ -1,6 +1,6 @@
 /* Musique et bruitages de l'écran, entièrement fabriqués par le navigateur : aucun fichier à télécharger. */
 const Son = (() => {
-  let ac, busM, busS, souffle, style = 'monstre', pas = 0, quand = 0, vite = 1, pause = false;
+  let ac, busM, busS, piste, souffle, style = 'monstre', pas = 0, quand = 0, vite = 1, pause = false;
   const lu = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v === '1' } catch { return d } };
   const on = {musique: lu('musique', true), effets: lu('effets', true)};
 
@@ -21,18 +21,27 @@ const Son = (() => {
   };
   const hz = n => 130.81 * 2 ** (n / 12);
 
+  /* un son fini est débranché tout de suite : sinon il reste dans le mixage jusqu'au prochain nettoyage du navigateur, et la musique finit par craquer */
+  const libere = (source, ...l) => { source.onended = () => { for (const n of [source, ...l]) n.disconnect() } };
+  /* la musique a sa propre piste : on peut la préparer en avance et la couper net quand même */
+  function nouvellePiste() {
+    if (piste) { const p = piste; p.gain.setTargetAtTime(0, ac.currentTime, .03); setTimeout(() => p.disconnect(), 300) }
+    piste = ac.createGain(); piste.connect(busM);
+  }
+
   function note(f, t, d, {o = 'square', v = .1, bus = busS, vers = 0, filtre = 0, att = .005} = {}) {
     const x = ac.createOscillator(), g = ac.createGain(); let s = x;
     x.type = o; x.frequency.setValueAtTime(f, t); if (vers) x.frequency.exponentialRampToValueAtTime(vers, t + d);
     g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + att); g.gain.exponentialRampToValueAtTime(.0001, t + Math.max(d, att + .02));
     if (filtre) { const q = ac.createBiquadFilter(); q.type = 'lowpass'; q.frequency.value = filtre; x.connect(q); s = q }
+    libere(x, s, g);
     s.connect(g).connect(bus); x.start(t); x.stop(t + Math.max(d, att + .02) + .02);
   }
   function bruit(t, d, {f = 1000, vers = 0, type = 'lowpass', v = .2, bus = busS, q = 1, att = .002} = {}) {
     const x = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain();
     x.buffer = souffle; x.loop = true; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f, t); if (vers) b.frequency.exponentialRampToValueAtTime(vers, t + d);
     g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + att); g.gain.exponentialRampToValueAtTime(.0001, t + Math.max(d, att + .02));
-    x.connect(b).connect(g).connect(bus); x.start(t, Math.random()); x.stop(t + Math.max(d, att + .02) + .02);
+    libere(x, b, g); x.connect(b).connect(g).connect(bus); x.start(t, Math.random()); x.stop(t + Math.max(d, att + .02) + .02);
   }
 
   /* une voix de bestiole : son tenu et arrondi, passé dans une « bouche » qui s'ouvre ou se ferme */
@@ -42,9 +51,9 @@ const Son = (() => {
     lfo.frequency.value = trem; dose.gain.value = v * prof; lfo.connect(dose).connect(env.gain);
     env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(v, t + .03); env.gain.setValueAtTime(v, fin - .07); env.gain.linearRampToValueAtTime(0, fin);
     const sortie = ac.createGain(); sortie.gain.setValueAtTime(0, t); sortie.gain.linearRampToValueAtTime(1, t + .02); sortie.gain.setValueAtTime(1, fin - .05); sortie.gain.linearRampToValueAtTime(0, fin);
-    doux.type = 'lowpass'; doux.frequency.value = 2400;
-    for (const [k, g] of [[1, 2.2], [2.3, .8]]) { const q = ac.createBiquadFilter(), w = ac.createGain(); q.type = 'bandpass'; q.Q.value = 3.5; q.frequency.setValueAtTime(a * k, t); q.frequency.exponentialRampToValueAtTime(b * k, fin); w.gain.value = g; x.connect(q).connect(w).connect(env) }
-    env.connect(doux).connect(sortie).connect(bus); for (const o of [x, lfo]) { o.start(t); o.stop(fin + .02) }
+    doux.type = 'lowpass'; doux.frequency.value = 2400; const l = [lfo, dose, env, doux, sortie];
+    for (const [k, g] of [[1, 2.2], [2.3, .8]]) { const q = ac.createBiquadFilter(), w = ac.createGain(); q.type = 'bandpass'; q.Q.value = 3.5; q.frequency.setValueAtTime(a * k, t); q.frequency.exponentialRampToValueAtTime(b * k, fin); w.gain.value = g; l.push(q, w); x.connect(q).connect(w).connect(env) }
+    libere(x, ...l); env.connect(doux).connect(sortie).connect(bus); for (const o of [x, lfo]) { o.start(t); o.stop(fin + .02) }
   }
 
   /* une voix par Blee, toujours juste : o = octave, l = [onde, harmonique, dose], f = la bouche qui s'ouvre puis se ferme, q = nasalité, w = vibrato [vitesse, ampleur], a = attaque, g = volume */
@@ -56,14 +65,14 @@ const Son = (() => {
     {o: 1, l: [['sawtooth', 1, .5], ['sawtooth', 1.004, .5]], f: [300, 2100, 350], q: 4, w: [3.5, .006], a: .03, g: 1}, // ouah
     {o: 1, l: [['sine', 1, .8], ['sine', 3, .35], ['sine', 5, .14]], f: [4000, 2500, 900], q: .7, w: [9, .01], a: .012, g: 1}, // boîte à musique
   ];
-  function dou(t, f, d, v, i = 0, bus = busM) {
+  function dou(t, f, d, v, i = 0, bus = piste) {
     const T = TIMBRES[i % 6], bis = i > 5 ? 1.45 : 1, g = ac.createGain(), q = ac.createBiquadFilter(), lfo = ac.createOscillator(), dose = ac.createGain(), fin = t + d; // au-delà de six, même famille mais bouche plus petite
     f *= T.o; v *= T.g;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + T.a); g.gain.setValueAtTime(v, fin - d * .5); g.gain.linearRampToValueAtTime(0, fin);
     q.type = 'lowpass'; q.Q.value = T.q; q.frequency.setValueAtTime(T.f[0] * bis, t); q.frequency.linearRampToValueAtTime(T.f[1] * bis, t + .1); q.frequency.linearRampToValueAtTime(T.f[2] * bis, fin);
-    lfo.frequency.value = T.w[0] * bis; dose.gain.setValueAtTime(0, t); dose.gain.linearRampToValueAtTime(f * T.w[1], fin); lfo.connect(dose); lfo.start(t); lfo.stop(fin + .02);
-    for (const [o, k, w] of T.l) { const x = ac.createOscillator(), n = ac.createGain(); x.type = o; x.frequency.setValueAtTime(f * k * .95, t); x.frequency.exponentialRampToValueAtTime(f * k, t + .06); dose.connect(x.frequency); n.gain.value = w; x.connect(n).connect(q); x.start(t); x.stop(fin + .02) }
-    q.connect(g).connect(bus);
+    lfo.frequency.value = T.w[0] * bis; dose.gain.setValueAtTime(0, t); dose.gain.linearRampToValueAtTime(f * T.w[1], fin); lfo.connect(dose); lfo.start(t); lfo.stop(fin + .05); const l = [dose, q, g];
+    for (const [o, k, w] of T.l) { const x = ac.createOscillator(), n = ac.createGain(); x.type = o; x.frequency.setValueAtTime(f * k * .95, t); x.frequency.exponentialRampToValueAtTime(f * k, t + .06); dose.connect(x.frequency); n.gain.value = w; l.push(x, n); x.connect(n).connect(q); x.start(t); x.stop(fin + .02) }
+    libere(lfo, ...l); q.connect(g).connect(bus);
   }
   /* les Blees chantent : un seul de temps en temps, le refrain seulement à plusieurs et en accord */
   let tour = 0;
@@ -74,33 +83,34 @@ const Son = (() => {
     setTimeout(() => API.chanteur(qui), Math.max(0, (t - ac.currentTime) * 1000));
   }
 
+  const AVANCE = .8; // secondes de musique prêtes d'avance : un PC qui se fige un instant ne la coupe plus
   function musique() {
-    if (!ac || ac.state !== 'running' || !on.musique || pause) { quand = 0; return }
-    if (quand < ac.currentTime - .3) quand = ac.currentTime + .06;
-    while (quand < ac.currentTime + .28) {
+    if (!ac || ac.state !== 'running' || !on.musique || pause) { if (quand) nouvellePiste(); quand = 0; return }
+    if (quand < ac.currentTime) quand = ac.currentTime + .06;
+    while (quand < ac.currentTime + AVANCE) {
       const k = MUS[style] || MUS.monstre, n = k.n || 16, dt = 15 / k.bpm / vite, mes = pas / n | 0, i = pas % n;
       const acc = k.ac[mes % k.ac.length], t = quand + (k.sw && i % 4 === 2 ? dt * k.sw * 2 : 0), nt = c => c >= '0' ? acc[+c] : null, joue = (c, f) => { const x = nt(c); if (x !== null) f(x) };
-      joue(k.basse[i], x => note(hz(x - 12), t, dt * 2.6, {o: 'triangle', v: .26, bus: busM}));
-      joue(k.arp[i], x => note(hz(x), t, dt * 1.6, {o: k.o === 'sine' ? 'triangle' : k.o, v: k.o === 'triangle' || k.o === 'sine' ? .09 : .035, bus: busM, filtre: 2200}));
+      joue(k.basse[i], x => note(hz(x - 12), t, dt * 2.6, {o: 'triangle', v: .26, bus: piste}));
+      joue(k.arp[i], x => note(hz(x), t, dt * 1.6, {o: k.o === 'sine' ? 'triangle' : k.o, v: k.o === 'triangle' || k.o === 'sine' ? .09 : .035, bus: piste, filtre: 2200}));
       // la mélodie entre après 4 mesures, puis respire
-      if (mes % 16 >= 4 && mes % 16 < 12) joue(k.chant[mes % 2][i], x => { for (const d of [1, 1.005]) note(hz(x + 12) * d, t, dt * 3, {o: k.o, v: k.o === 'triangle' || k.o === 'sine' ? .07 : .026, bus: busM, filtre: 3000, att: .015}) });
+      if (mes % 16 >= 4 && mes % 16 < 12) joue(k.chant[mes % 2][i], x => { for (const d of [1, 1.005]) note(hz(x + 12) * d, t, dt * 3, {o: k.o, v: k.o === 'triangle' || k.o === 'sine' ? .07 : .026, bus: piste, filtre: 3000, att: .015}) });
       // quand la mélodie se tait, le groupe chante deux mesures de refrain ; sinon une note seule, rarement
       const c = REFRAIN[mes % 2][i];
       if (mes % 16 >= 14) { if (c >= '0') chante(t, acc, +c, dt * 3.4, true) } else if (mes % 8 === 5 && i === n - 4) chante(t, acc, 3, dt * 3.4);
-      if (k.b[0][i] === 'x') note(130, t, .16, {o: 'sine', v: .38, bus: busM, vers: 42});
-      if (k.b[1][i] === 'x') bruit(t, .13, {f: 1700, type: 'bandpass', v: .16, bus: busM, q: .7});
-      if (k.b[2][i] === 'x') bruit(t, .04, {f: 7500, type: 'highpass', v: .055, bus: busM});
+      if (k.b[0][i] === 'x') note(130, t, .16, {o: 'sine', v: .38, bus: piste, vers: 42});
+      if (k.b[1][i] === 'x') bruit(t, .13, {f: 1700, type: 'bandpass', v: .16, bus: piste, q: .7});
+      if (k.b[2][i] === 'x') bruit(t, .04, {f: 7500, type: 'highpass', v: .055, bus: piste});
       quand += dt; pas++;
     }
   }
 
   function reveille() {
     if (!ac) {
-      ac = new (window.AudioContext || webkitAudioContext)();
+      ac = new (window.AudioContext || webkitAudioContext)({latencyHint: 'balanced'});
       const c = ac.createDynamicsCompressor(); c.connect(ac.destination);
-      busM = ac.createGain(); busM.gain.value = .42; busM.connect(c); busS = ac.createGain(); busS.gain.value = .9; busS.connect(c);
+      busM = ac.createGain(); busM.gain.value = .42; busM.connect(c); busS = ac.createGain(); busS.gain.value = .9; busS.connect(c); nouvellePiste();
       souffle = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = souffle.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-      setInterval(musique, 70);
+      setInterval(musique, 100);
     }
     if (ac.state !== 'running') return ac.resume();
   }
@@ -124,7 +134,7 @@ const Son = (() => {
     ronfle: fx(t => { bruit(t, 1, {f: 180, vers: 420, v: .5, q: 2, att: .75}); bruit(t + 1.2, 1, {f: 900, vers: 350, type: 'bandpass', v: .09, q: 1.5, att: .2}); note(660, t + 1.25, .9, {o: 'sine', v: .045, vers: 420, att: .2}) }),
     on, reveille, pret: () => !!ac && ac.state === 'running',
     bascule(k) { on[k] = !on[k]; try { localStorage.setItem(k, on[k] ? '1' : '0') } catch {} },
-    style(s) { if (s !== style) { style = s; pas = 0; quand = quand && ac ? ac.currentTime + .25 : 0 } },
+    style(s) { if (s !== style) { style = s; pas = 0; if (quand) nouvellePiste(); quand = quand && ac ? ac.currentTime + .25 : 0 } },
     vite(x) { vite = x }, pause(x) { pause = x },
     suite: fx((t, notes, o = 'square', v = .06) => { for (const [f, d] of notes) { note(f, t, d, {o, v, filtre: 5000}); t += d * .8 } }),
     voix: fx((t, i) => { const [a, b] = VOIX[i % 6], h = 1 + (i / 6 | 0) * .25; note(a * h, t, .09, {o: 'sawtooth', v: .12, vers: b * h, filtre: 1800}); note(b * h, t + .1, .12, {o: 'sawtooth', v: .12, vers: a * h * 1.1, filtre: 1600}) }),

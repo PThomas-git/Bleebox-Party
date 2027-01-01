@@ -3,11 +3,13 @@
 Passe par lancer.bat (Windows) ou lancer.sh (Linux). Sans internet, lance la version déjà là."""
 import os
 import shutil
+import signal
 import socket
 import subprocess
 import sys
 import threading
 import time
+import urllib.request
 import webbrowser
 
 ICI = os.path.dirname(os.path.abspath(__file__))
@@ -42,6 +44,24 @@ def met_a_jour():
         return False
 
 
+def deja_ouvert(port):
+    """True si un Bleebox tourne déjà sur ce port."""
+    try:
+        sans_proxy = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with sans_proxy.open("http://127.0.0.1:%d/ecran" % port, timeout=2) as r:
+            return b"<title>Bleebox" in r.read(2000)
+    except (OSError, ValueError):
+        return False
+
+
+def navigateur(port):
+    url = "http://localhost:%d/ecran" % port
+    if os.name != "nt" and shutil.which("xdg-open"):  # à part, pour que Ctrl+C ne ferme pas aussi le navigateur
+        subprocess.Popen(["xdg-open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    else:
+        webbrowser.open(url)
+
+
 def ouvre(port, jeu):
     """Ouvre l'écran dès que le jeu répond."""
     for _ in range(60):
@@ -53,24 +73,29 @@ def ouvre(port, jeu):
             break
         except OSError:
             pass
-    url = "http://localhost:%d/ecran" % port
-    if os.name != "nt" and shutil.which("xdg-open"):
-        subprocess.Popen(["xdg-open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    else:
-        webbrowser.open(url)
+    navigateur(port)
 
 
 def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
     args = sys.argv[1:]
-    if met_a_jour():  # le lanceur a pu changer aussi
-        return subprocess.call([sys.executable, os.path.join(ICI, "lancer.py")] + args, env=ENV)
     port = 8000
     for i, a in enumerate(args):
         if a == "--port" and args[i + 1:i + 2] and args[i + 1].isdigit():
             port = int(args[i + 1])
+    if deja_ouvert(port):
+        print("Bleebox tourne déjà, on rouvre son écran. Pour le fermer : le bouton « Quitter ».", flush=True)
+        return navigateur(port)
+    if met_a_jour():  # le lanceur a pu changer aussi
+        os.environ.update(ENV)
+        if os.name != "nt":
+            os.execv(sys.executable, [sys.executable, os.path.join(ICI, "lancer.py")] + args)
+        return subprocess.call([sys.executable, os.path.join(ICI, "lancer.py")] + args)
     jeu = subprocess.Popen([sys.executable, "server.py"] + args, cwd=ICI)
+    for s in ("SIGTERM", "SIGHUP"):  # fermer le lanceur ferme aussi le jeu
+        if hasattr(signal, s):
+            signal.signal(getattr(signal, s), lambda *a: jeu.terminate())
     threading.Thread(target=ouvre, args=(port, jeu), daemon=True).start()
     while True:
         try:

@@ -26,12 +26,14 @@ VITESSE = float(os.environ.get("VITESSE", "1"))  # > 1 accélère les temps (tes
 COULEURS = ["#ff4fa3", "#ff8a1f", "#9b70ff", "#ffe03a", "#2ee07a", "#ff5147",
             "#19c8f0", "#c8f04a", "#ffb3da", "#c99a6a"]
 MAX_JOUEURS = len(COULEURS)
+FERMETURE = 15 * 60  # secondes sans écran ni téléphone avant que le jeu se ferme tout seul
 DODO = 10  # secondes sans nouvelles d'un téléphone avant que son Blee s'endorme
 PATIENCE = 30  # secondes pendant lesquelles une question attend un joueur endormi
 PLANQUE = 200  # Enchères de la honte : le prix pour ne pas miser
 CATS_TEL = {k: {"nom": v[0], "ic": v[1], "aide": v[2], "ex": v[3]} for k, v in cartes.CATS.items()}
 
 cond = threading.Condition()
+quitte = threading.Event()  # demande de fermeture du jeu
 
 
 class Finir(Exception):
@@ -1561,6 +1563,7 @@ class Requete(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     timeout = 300  # une connexion gardée ouverte évite d'en refaire une à chaque appui
     disable_nagle_algorithm = True  # sinon une petite réponse peut attendre 40 à 200 ms
+    vu = time.monotonic()  # dernière requête reçue, tous appareils confondus
     wbufsize = -1  # en-têtes et corps partent dans le même paquet (vidé par envoie)
 
     def log_message(self, *a):
@@ -1578,6 +1581,7 @@ class Requete(BaseHTTPRequestHandler):
         self.wfile.flush()
 
     def do_GET(self):
+        Requete.vu = time.monotonic()
         try:
             u = urlparse(self.path)
             if u.path == "/api/etat":
@@ -1640,6 +1644,7 @@ class Requete(BaseHTTPRequestHandler):
         self.envoie(d)
 
     def do_POST(self):
+        Requete.vu = time.monotonic()
         try:
             n = int(self.headers.get("Content-Length") or 0)
             if n > 600000:
@@ -1662,8 +1667,11 @@ class Requete(BaseHTTPRequestHandler):
         if chemin == "/api/rejoint":
             return {"pid": G.rejoint(d["nom"])}
         if chemin == "/api/hote":
-            if d.get("cmd") in ("test", "auto", "vitesse"):
+            if d.get("cmd") in ("test", "auto", "vitesse", "quitter"):
                 self.local()
+            if d.get("cmd") == "quitter":
+                quitte.set()
+                return
             return G.commande(d)
         if chemin == "/api/cartes":
             self.local()
@@ -1708,6 +1716,20 @@ def ip_locale():
         s.close()
 
 
+def surveille(srv):
+    """Ferme le jeu sur demande, ou quand plus personne ne l'utilise : lancé sans terminal, rien d'autre ne l'arrêterait."""
+    avant = time.monotonic()
+    while not quitte.wait(5):
+        now = time.monotonic()
+        if now - avant > 60:  # le PC sort de veille : on laisse aux pages le temps de revenir
+            Requete.vu = now
+        avant = now
+        if now - Requete.vu > FERMETURE:
+            break
+    time.sleep(.4)  # la réponse au bouton doit partir
+    srv.shutdown()
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8000)
@@ -1725,11 +1747,12 @@ if __name__ == "__main__":
         raise SystemExit("Le port %d est déjà pris : Bleebox tourne peut-être déjà. Sinon, ajoute --port %d." % (args.port, args.port + 1))
     threading.Thread(target=G.tourne, daemon=True).start()
     threading.Thread(target=G.robots, daemon=True).start()
+    threading.Thread(target=surveille, args=(srv,), daemon=True).start()
     print("Écran de jeu :  http://localhost:%d/ecran" % args.port)
     print("Téléphones   :  " + G.url)
     if os.name == "nt":
         print("Si Windows demande une autorisation réseau, accepte, sinon les téléphones ne passent pas.")
-    print("Ctrl+C pour quitter.", flush=True)
+    print("Pour quitter : le bouton « Quitter » de l'écran, ou Ctrl+C ici.", flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

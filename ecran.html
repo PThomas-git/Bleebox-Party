@@ -593,7 +593,7 @@ const E = {
       ${['jeux', 'minis'].map(g => `<fieldset id="f-${g}" aria-label="${g === 'jeux' ? 'Manches' : 'Mini-jeux'}">${Object.entries(d[g]).filter(([k]) => d.dispo.includes(k)).map(([k, n]) => `<label class="tuile"><input type="checkbox" name="${g}" value="${k}" ${choix.non.includes(k) ? '' : 'checked'}><span>${icone(ICJEU[k] || k)}${esc(n)}</span></label>`).join('')}</fieldset>`).join('')}</div>
       <div class="reglage"><fieldset class="duree" aria-label="Durée">${[[2, 'Courte'], [4, 'Normale'], [6, 'Longue'], [11, 'Toute la nuit']].map(([n, t]) => `<label><input type="radio" name="n" value="${n}" ${n === choix.n ? 'checked' : ''}><span>${t}</span></label>`).join('')}</fieldset>
       <fieldset aria-label="Options">${[['gages', 'Gages'], ['alcool', 'Alcool'], ['predictions', 'Prédictions ' + d.annee]].filter(([k]) => k !== 'alcool' || d.alcool).map(([k, t]) => `<label class="option"><input type="checkbox" id="o-${k}" ${choix.non.includes(k) ? '' : 'checked'}>${t}</label>`).join('')}</fieldset></div>
-      <div class="lance"><button id="go">Lancer la partie</button><button class="lien" data-page="/perso">Cartes : ${esc(d.profil.length > 18 ? d.profil.slice(0, 17) + '…' : d.profil)}</button><button class="lien" data-page="/test">Mode test</button></div><span id="err" role="alert"></span></div></div>`;
+      <div class="lance"><button id="go">Lancer la partie</button><button class="lien" data-page="/perso">Cartes : ${esc(d.profil.length > 18 ? d.profil.slice(0, 17) + '…' : d.profil)}</button><button class="lien" data-page="/test">Mode test</button><button class="lien" data-cmd="quitter">Quitter</button></div><span id="err" role="alert"></span></div></div>`;
     const onglet = o => { choix.o = o; for (const g of ['jeux', 'minis']) $('#f-' + g).hidden = g !== o; m.querySelectorAll('[data-o]').forEach(b => b.setAttribute('aria-pressed', b.dataset.o === o)); ajuste() };
     const garde = () => {
       choix.n = +$('[name=n]:checked').value;
@@ -719,7 +719,7 @@ function menu(d) {
     ${p ? `<div class="rangee"><span>Nombre de manches</span><div class="pasapas"><button data-cmd="manches" data-d="-1" aria-label="Une manche de moins" ${p.total <= p.manche ? 'disabled' : ''}>−</button><b>${p.manche} sur ${p.total}</b><button data-cmd="manches" data-d="1" aria-label="Une manche de plus" ${p.total >= 20 ? 'disabled' : ''}>+</button></div></div>` : ''}
     <div class="rangee">${[['gages', 'Gages'], ['alcool', 'Alcool']].filter(([k]) => k === 'gages' || d.alcool).map(([k, t]) => `<label class="option"><input type="checkbox" data-opt="${k}" ${d.opts[k] ? 'checked' : ''}>${t}</label>`).join('')}</div>
     ${dodo.length ? `<div class="rangee"><span>Endormis</span>${dodo.map(j => `<button data-vire="${j.i}">Retirer ${esc(j.nom)}</button>`).join('')}</div>` : ''}
-    <div class="rangee">${p ? '<button data-cmd="suivant">Sauter ce jeu</button><button data-cmd="finir">Finir et voir le podium</button>' : '<span></span>'}<button class="non" data-cmd="stop">Tout arrêter</button></div></div>`;
+    <div class="rangee">${p ? '<button data-cmd="suivant">Sauter ce jeu</button><button data-cmd="finir">Finir et voir le podium</button>' : '<span></span>'}<button class="non" data-cmd="stop">Tout arrêter</button><button class="non" data-cmd="quitter">Quitter</button></div></div>`;
   b.querySelectorAll('[data-opt]').forEach(x => x.onchange = () => cmd({cmd: 'option', k: x.dataset.opt, oui: x.checked}));
 }
 function vivant(e, d) { // ce qui bouge pendant un écran
@@ -783,6 +783,14 @@ function peint(d) {
     }
   }
 }
+/* éteint le serveur ; l'écran reste sur un mot d'au revoir */
+let eteint = false;
+async function quitte() {
+  eteint = true; const r = await cmd({cmd: 'quitter'});
+  if (r.erreur) { eteint = false; const err = $('#err'); if (err) err.textContent = r.erreur; return }
+  Son.pause(true); if (document.fullscreenElement) document.exitFullscreen();
+  $('#pause').hidden = true; $('#js').textContent = ''; m.innerHTML = pan('Bleebox est fermé') + '<p>Tu peux fermer cet onglet. Pour rejouer, relance le jeu.</p>'; ajuste();
+}
 document.addEventListener('click', e => {
   const so = e.target.closest('[data-son]'); if (so) { so.blur(); return bascule(so.dataset.son) }
   const c = e.target.closest('[data-cmd]'), v = e.target.closest('[data-vire]');
@@ -790,6 +798,7 @@ document.addEventListener('click', e => {
   if (!c) return;
   c.blur();
   if (c.dataset.cmd === 'stop' && c.closest('.menu') && !c.dataset.sur) { c.dataset.sur = 1; c.textContent = 'Sûr ? Les scores sont perdus'; return }
+  if (c.dataset.cmd === 'quitter') { if (c.dataset.sur) return quitte(); c.dataset.sur = 1; c.textContent = 'Sûr ? Ça ferme le jeu'; return }
   cmd({cmd: c.dataset.cmd, d: +c.dataset.d || 0});
 });
 document.addEventListener('keydown', e => {
@@ -815,8 +824,8 @@ const eveil = () => { if (!document.hidden) navigator.wakeLock?.request('screen'
 eveil(); document.addEventListener('visibilitychange', eveil);
 (async () => {
   for (let v = 0; ;) {
-    try { const d = await (await fetch('/api/etat?qui=ecran&v=' + v)).json(); v = d.v; affiche(d) }
-    catch (err) { console.error(err); v = 0; await new Promise(r => setTimeout(r, 1000)) }
+    try { const d = await (await fetch('/api/etat?qui=ecran&v=' + v)).json(); v = d.v; if (eteint) return; affiche(d) }
+    catch (err) { if (eteint) return; console.error(err); v = 0; await new Promise(r => setTimeout(r, 1000)) }
   }
 })();
 </script>

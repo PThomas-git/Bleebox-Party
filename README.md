@@ -19,6 +19,8 @@ Ensuite, à chaque soirée :
 
 Le lanceur récupère la dernière version tout seul, puis ouvre l'écran du jeu. Sans internet, il lance la version déjà là.
 
+Pour fermer le jeu : le bouton **Quitter** du salon ou du menu, ou Ctrl+C dans le terminal. Sans écran ni téléphone ouvert, il se ferme tout seul au bout de 15 minutes. Si tu le relances alors qu'il tourne déjà, il rouvre simplement l'écran.
+
 Si les téléphones ne trouvent pas le PC :
 
 - mauvaise adresse sous le QR code : ajoute `--ip ADRESSE` au lancement ;
