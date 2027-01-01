@@ -30,7 +30,8 @@ FERMETURE = 15 * 60  # secondes sans écran ni téléphone avant que le jeu se f
 DODO = 10  # secondes sans nouvelles d'un téléphone avant que son Blee s'endorme
 PATIENCE = 30  # secondes pendant lesquelles une question attend un joueur endormi
 PLANQUE = 200  # Enchères de la honte : le prix pour ne pas miser
-CATS_TEL = {k: {"nom": v[0], "ic": v[1], "aide": v[2], "ex": v[3]} for k, v in cartes.CATS.items()}
+PEINES = [("Excusable", "ange", 150, "c'est excusable"), ("Prison", "cage", -150, "en prison"), ("Exécution", "boum", -300, "exécution !")]
+CATS_TEL = {k: dict(cartes.GUIDE[k], nom=v[0], ic=v[1]) for k, v in cartes.CATS.items()}
 
 cond = threading.Condition()
 quitte = threading.Event()  # demande de fermeture du jeu
@@ -78,6 +79,7 @@ class Joueur:
         self.couleur = COULEURS[i]
         self.deco = [0, 0]  # chapeau, visage : numéros dans commun.js
         self.score, self.gain = 0, 0
+        self.brut, self.serie = 0, 0  # points du jeu en cours avant multiplicateur, victoires d'affilée
         self.vire = False
         self.revient()
         self.vue, self.fini, self.rep, self.check = {}, True, None, None
@@ -98,11 +100,16 @@ class Joueur:
     def revient(self):
         self.vu, self.parti, self.patience = time.time(), False, PATIENCE
 
+    @property
+    def mult(self):
+        """Ce que la série en cours fait aux points gagnés : ×1,5 après 2 victoires d'affilée, ×2 à partir de 3."""
+        return 2 if self.serie > 2 else 1.5 if self.serie == 2 else 1
+
     def id(self):
         return {"i": self.i, "txt": self.nom, "nom": self.nom, "couleur": self.couleur, "deco": self.deco}
 
     def pub(self):
-        return {"i": self.i, "nom": self.nom, "couleur": self.couleur, "deco": self.deco, "score": self.score,
+        return {"i": self.i, "nom": self.nom, "couleur": self.couleur, "deco": self.deco, "score": self.score, "serie": self.serie, "mult": self.mult,
                 "gain": self.gain, "joue": not self.vue.get("option") and bool(self.vue.get("bouton") or self.vue.get("type") not in ("attente", "salon", "secret")), "dort": bool(self.dort), "fini": self.fini or bool(self.vue.get("option"))}
 
     def stat(self, k, n=1):
@@ -321,7 +328,7 @@ class Partie:
     def dors(self, secs):
         self.boucle(secs, lambda: False)
 
-    def collecte(self, vues, secs, attente="Regarde l'écran", test=None, faire=""):
+    def collecte(self, vues, secs, attente="Regarde l'écran", test=None, faire="", cache=False):
         """vues : {joueur: (vue, check)}. Renvoie {joueur: réponse}."""
         self.attente(attente, sauf=vues)
         with cond:
@@ -330,7 +337,7 @@ class Partie:
             self.faire = faire
             self.bump()
         try:
-            self.boucle(secs, test or self.patiente(vues))
+            self.boucle(secs, test or self.patiente(vues), cache)
         finally:
             self.faire = ""
         with cond:
@@ -338,8 +345,13 @@ class Partie:
         self.attente()
         return rep
 
-    def points(self, j, n):
+    def points(self, j, n, serie=True):
+        """serie=False : gages et prédictions, hors séries et sans multiplicateur."""
         with cond:
+            if serie:
+                j.brut += n
+                if n > 0:
+                    n = int(n * j.mult)
             j.score += n
             j.gain += n
 
@@ -416,9 +428,24 @@ class Partie:
         self.attends_monde()
         self.attente("C'est parti !")
 
+    def series(self):
+        """Le ou les meilleurs du jeu qui vient de finir prolongent leur série, les autres la perdent."""
+        with cond:
+            js = list(self.joueurs.values())
+            top = max([j.brut for j in js] or [0])
+            gagnants = [j for j in js if j.brut == top]
+            # jeu sauté, ou trop d'ex æquo pour parler de victoire : les séries ne bougent pas
+            if top > 0 and 2 * len(gagnants) < len(js):
+                for j in js:
+                    j.serie = j.serie + 1 if j in gagnants else 0
+                    j.stats["serie"] = max(j.stats.get("serie", 0), j.serie)
+            for j in js:
+                j.brut = 0
+
     def scores(self):
         self.style, self.jeu = "bistrot", None
         self.attente()
+        self.series()
         p = self.partie
         self.montre("scores", alcool=bool(self.opts.get("alcool")), manche="Manche %d sur %d" % (p["manche"], p["total"]) if p else "")
         self.dors(8)
@@ -432,7 +459,7 @@ class Partie:
             for pid in [p for p, j in self.joueurs.items() if j.dort and time.time() - j.vu > 600]:
                 del self.joueurs[pid]
             for j in self.joueurs.values():
-                j.score, j.gain, j.stats = 0, 0, {}
+                j.score, j.gain, j.brut, j.serie, j.stats = 0, 0, 0, 0, {}
         self.opts = opts = dict(opts)
         opts["gages"] = bool(opts.get("gages")) and not self.vide("gage_alcool" if opts.get("alcool") else "gage")
         if opts.get("cmd") == "test":
@@ -484,6 +511,9 @@ class Partie:
             f()
         except Suivant:
             self.live, self.faire = None, ""
+            with cond:
+                for j in self.joueurs.values():  # un jeu sauté ne compte pas pour les séries
+                    j.brut = 0
             self.attente()
 
     def mi_temps(self):
@@ -574,10 +604,15 @@ class Partie:
                            for j in self.actifs()}, 40, faire="Vote pour la meilleure prédiction")
         votes = [[v.nom for v, a in r.items() if a == k] for k in range(len(preds))]
         for k, (j, _, _t) in enumerate(preds):
-            self.points(j, 100 * len(votes[k]))
+            self.points(j, 100 * len(votes[k]), False)
         self.montre("reveal", titre="La meilleure prédiction ?", lignes=[
             {"txt": lignes[k], "de": preds[k][0].nom, "votes": votes[k]} for k in range(len(preds))])
         self.dors(12)
+
+    @staticmethod
+    def prix_refus(score):
+        """Refuser un gage coûte un quart de ses points, entre 100 et 300. Le rater coûte la moitié."""
+        return max(100, min(300, round(score / 40) * 10))
 
     def gage(self, j, alcool, txt=None):
         txt = txt or self.tire("gage_alcool" if alcool else "gage", j)
@@ -591,6 +626,7 @@ class Partie:
                 if not autres:
                     return
                 j = random.choice(autres)
+        refus = self.prix_refus(j.score)
         # pendant le gage, les autres peuvent en demander un autre : il faut plus de la moitié d'entre eux
         pile, vus = self.p["gage_alcool" if alcool else "gage"], {txt}
         for reste in (2, 1, 0):  # deux changements au maximum
@@ -613,7 +649,7 @@ class Partie:
             # il fait son gage, son téléphone a le droit de se verrouiller
             vues = {x: self.v_choix("Trop dur pour " + j.nom + " ?", [{"txt": "Changer de gage", "ic": "roue"}], sous=txt,
                                     option=True, faire="Regarde " + j.nom + ", ou vote pour changer") for x in votants}
-            vues[j] = self.v_choix(txt, [{"txt": "C'est fait !", "ic": "pouce"}, "Je me dégonfle, −100"])
+            vues[j] = self.v_choix(txt, [{"txt": "C'est fait !", "ic": "pouce"}, "Je me dégonfle, −%d" % refus])
             r = self.collecte(vues, 150, j.nom + " a un gage. Savoure.", test, "Fais ton gage, puis touche « C'est fait ! »")
             if j in r or j.vire or not votants or compte()[0] < compte()[1]:
                 break
@@ -627,7 +663,7 @@ class Partie:
         if j.vire:
             return
         if r.get(j) == 1:
-            pts, titre, sous = -100, "Quelle déception, " + j.nom, "Dégonflé·e : −100"
+            pts, titre, sous = -refus, "Quelle déception, " + j.nom, "Dégonflé·e : −%d" % refus
             j.stat("degonfle")
         else:
             juges = [x for x in self.actifs() if x is not j]
@@ -639,8 +675,8 @@ class Partie:
                 pts, titre, sous = 100, "Respect, " + j.nom, "Validé %d contre %d : +100" % (oui, non)
                 j.stat("gages")
             else:
-                pts, titre, sous = -50, "Le groupe dit non, " + j.nom, "Raté %d contre %d : −50" % (non, oui)
-        self.points(j, pts)
+                pts, titre, sous = -(refus // 2), "Le groupe dit non, " + j.nom, "Raté %d contre %d : −%d" % (non, oui, refus // 2)
+        self.points(j, pts, False)
         self.montre("message", txt=titre, sous=sous, qui=j.id(), triste=pts < 0)
         self.dors(4)
 
@@ -649,6 +685,7 @@ class Partie:
             js = list(self.joueurs.values())
         prix = []
         for cle, nom, quoi in [
+            ("serie", "Inarrêtable", "{} victoires d'affilée"),
             ("piege", "Mytho en chef", "{} personne(s) piégée(s)"),
             ("pigeon", "Pigeon de l'année", "tombé·e {} fois dans le panneau"),
             ("cite", "Casier judiciaire", "désigné·e {} fois par le groupe"),
@@ -657,7 +694,7 @@ class Partie:
             ("gages", "Aucune dignité", "{} gage(s) accompli(s)"),
         ]:
             m = max([j.stats.get(cle, 0) for j in js] or [0])
-            if m:
+            if m > (cle == "serie"):
                 g = [j.nom for j in js if j.stats.get(cle, 0) == m]
                 prix.append({"prix": nom, "nom": " et ".join(g), "quoi": quoi.format(m)})
         self.style = "monstre"
@@ -886,7 +923,7 @@ class Partie:
             self.dors(7)
 
     def j_tribunal(self):
-        self.titre("Le Tribunal", "L'avocat a 40 secondes. Le groupe juge.", "polar", "marteau")
+        self.titre("Le Tribunal", "L'avocat plaide. Le jury juge.", "polar", "marteau")
         for n in range(2):
             self.style = "polar"
             self.attends_monde()
@@ -894,27 +931,36 @@ class Partie:
             acc, avo = random.sample(self.prets(js, 2), 2)
             q = acc.nom + " est accusé·e " + self.tire("charge")
             self.montre("consigne", titre=q, sous="Avocat : " + avo.nom, qui=acc.id(), cage=True, num="%d/2" % (n + 1))
-            self.collecte({avo: ({"type": "secret", "intro": "Défends " + acc.nom, "txt": "Parle fort !", "sous": q, "bouton": "J'ai fini"}, lambda a: 1)},
-                          45, "Écoute la défense de " + avo.nom, lambda: avo.fini or avo.vire, "Défends " + acc.nom + " à voix haute")
-            peines = ["Innocent", "Coupable : −150"] + (["Coupable : un gage"] if self.opts.get("gages") else [])
-            self.montre("consigne", titre="Verdict ?", sous="", ic="marteau")
-            r = self.collecte({j: self.v_choix(q, peines) for j in js if j is not acc}, 25, "On décide de ton sort", faire="Vote la peine")
-            c = [sum(1 for a in r.values() if a == k) for k in range(len(peines))]
+            autres = [j for j in js if j is not avo]
+
+            def plaide():
+                """L'avocat parle tant qu'il veut. Un téléphone qui vient de se verrouiller compte encore, sinon deux impatients suffiraient."""
+                la = [j for j in autres if not j.vire and (j.fini or not j.dort or time.time() - j.vu < 90)]
+                pour = sum(j.fini for j in la)
+                if self.data != {"pour": pour, "faut": len(la)}:
+                    self.data = {"pour": pour, "faut": len(la)}
+                    self.bump()
+                return avo.fini or avo.vire or 0 < pour == len(la)
+            vues = {j: self.v_choix("Écoute la défense de " + avo.nom, [{"txt": "J'en ai assez entendu", "ic": "stop"}], option=True,
+                                    sous="La plaidoirie s'arrête si tout le monde appuie", faire="Écoute " + avo.nom) for j in autres}
+            vues[avo] = ({"type": "secret", "intro": "Défends " + acc.nom, "txt": "Parle fort !", "sous": q + ". Prends tout ton temps.", "bouton": "J'ai fini"}, lambda a: 1)
+            self.collecte(vues, 7200, "Écoute la défense de " + avo.nom, plaide, "Défends " + acc.nom + " à voix haute", cache=True)
+            # les points restent secrets jusqu'au verdict, pour ne pas influencer le vote
+            self.montre("consigne", titre="Verdict ?", sous="L'accusé et l'avocat ne votent pas", ic="marteau")
+            r = self.collecte({j: self.v_choix(q, [{"txt": p[0], "ic": p[1]} for p in PEINES]) for j in js if j not in (acc, avo)},
+                              25, "Le jury décide…", faire="Vote la peine")
+            c = [sum(1 for a in r.values() if a == k) for k in range(len(PEINES))]
             v = c.index(max(c))  # à égalité, le doute profite à l'accusé
             for j, a in r.items():
                 if a == v:
                     self.points(j, 50)
+            pts = PEINES[v][2]
+            self.points(acc, pts)
             if v == 0:
-                self.points(acc, 150)
-                if avo.nom != acc.nom:
-                    self.points(avo, 150)
-            elif v == 1:
-                self.points(acc, -150)
-            self.montre("message", txt=acc.nom + (" est innocent·e" if v == 0 else " est coupable"),
-                        sous=["+150 pour l'accusé et l'avocat", "−150", "Un gage"][v], qui=acc.id(), cage=v > 0, triste=v > 0)
+                self.points(avo, pts)
+            self.montre("message", txt=acc.nom + " : " + PEINES[v][3],
+                        sous=("+%d pour l'accusé et l'avocat" if v == 0 else "−%d") % abs(pts), qui=acc.id(), cage=v == 1, triste=v > 0, boum=v == 2)
             self.dors(6)
-            if v == 2:
-                self.gage(acc, self.opts.get("alcool"))
 
     def j_telephone(self):
         self.titre("Téléphone dessiné", "Phrase, dessin, phrase, dessin.", "cahier", "boite")
@@ -1701,7 +1747,10 @@ class Requete(BaseHTTPRequestHandler):
         elif chemin == "/api/perso":
             if d["genre"] not in cartes.CATS:
                 raise ValueError("Type inconnu.")
-            G.cartes.ajoute(d["genre"], nettoie(d["txt"], 400))
+            txt = cartes.verifie(d["genre"], nettoie(d["txt"], 400))
+            if d.get("essai"):  # le téléphone montre la carte avant de l'envoyer pour de bon
+                return {"carte": txt}
+            G.cartes.ajoute(d["genre"], txt)
             G.charge_cartes()
 
 

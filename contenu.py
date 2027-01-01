@@ -323,7 +323,7 @@ REGLES = {
     "Punchlines": {"etapes": [("crayon", "Complète la phrase"), ("bouche", "Les autres votent pour la plus drôle"), ("points", "+100 par vote")]},
     "Les Enchères de la honte": {"etapes": [("jetons", "Mise pour refiler le gage, ou planque-toi : −200"), ("tickets", "2 tickets pour lui, 1 pour toi"), ("roue", "Ça tombe sur toi ? Gage, et mise perdue ×2")]},
     "Red Flag": {"etapes": [("lettre", "Invente un rencard parfait"), ("drapeau", "Sabote celui d'un autre : « mais… »"), ("doigt", "Le célibataire en choisit un : +200")]},
-    "Le Tribunal": {"etapes": [("cage", "Un accusé, un avocat"), ("mega", "L'avocat a 45\u00a0secondes pour le défendre"), ("marteau", "Votez la peine")]},
+    "Le Tribunal": {"etapes": [("cage", "Un accusé, un avocat"), ("mega", "L'avocat le défend, sans limite de temps"), ("marteau", "Le jury vote : excusable, prison ou exécution")]},
     "Qui a écrit ça ?": {"etapes": [("lettre", "Avoue un truc, sans ton nom"), ("doigt", "Devine qui a écrit quoi : +100")]},
     "Téléphone dessiné": {"etapes": [("crayon", "Écris une phrase débile"), ("boite", "Un autre la dessine, un autre décrit le dessin…"), ("bouche", "On regarde le massacre")]},
     "Fais sauter le bouchon": {"etapes": [("tape", "Tapote l'écran le plus vite possible"), ("chrono", "10 secondes dès ton premier coup")], "gage": "le plus lent"},

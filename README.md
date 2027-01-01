@@ -36,7 +36,9 @@ Si les téléphones ne trouvent pas le PC :
 
 - **Menu** (bouton à trois barres ou touche P) : ajouter ou enlever des manches, couper les gages ou l'alcool, sauter un jeu, retirer un joueur endormi, finir tout de suite et voir le podium.
 - **Mi-temps** : dès 4 manches, le groupe vote pour raccourcir, allonger ou finir.
-- **Gages** : pendant un gage trop dur, les autres peuvent voter depuis leur téléphone pour en changer (plus de la moitié d'entre eux, deux fois au maximum). quand quelqu'un dit « C'est fait ! », les autres votent. Validé : +100. Raté : −50. Dégonflé : −100.
+- **Séries** : gagne deux jeux de suite (le plus de points sur le jeu) et tes gains du suivant comptent ×1,5. Trois de suite ou plus : ×2. Si la moitié du groupe ou plus finit ex æquo, les séries ne bougent pas. Les gages et les prédictions ne comptent pas.
+- **Le Tribunal** : l'avocat parle sans limite de temps, sauf si tous les autres touchent « J'en ai assez entendu ». L'accusé et l'avocat ne votent pas.
+- **Gages** : pendant un gage trop dur, les autres peuvent voter depuis leur téléphone pour en changer (plus de la moitié d'entre eux, deux fois au maximum). quand quelqu'un dit « C'est fait ! », les autres votent. Validé : +100. Se dégonfler coûte un quart de ses points, entre 100 et 300 (le prix est écrit sur le bouton). Raté : la moitié de ce prix.
 - **Blees** : dans le salon, chacun choisit chapeau, visage et couleur sur son téléphone.
 
 ## Les cartes

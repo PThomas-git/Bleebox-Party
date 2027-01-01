@@ -67,9 +67,17 @@ canvas{width:100%;aspect-ratio:1;background:#fff;border:5px solid var(--bord);bo
 .carte label{position:relative}
 .carte .fl{position:absolute;right:12px;top:50%;width:44px;height:44px;margin-top:-22px;pointer-events:none}
 .carte select{appearance:none;-webkit-appearance:none;padding-right:56px!important;border:0;background:none;box-shadow:none;padding:6px 0;font:400 23px/1.2 'Lilita One',system-ui,sans-serif}
-.carte textarea{border:0;box-shadow:none;border-radius:0;height:130px;padding:14px 18px 4px;font-size:25px;text-align:center}
-.carte textarea:focus-visible{outline:0}
-#aide{padding:0 18px 12px;text-align:center;font:italic 15px/1.3 system-ui,sans-serif;color:#5b5470}
+.guide{padding:12px 16px 14px;font:16px/1.35 system-ui,sans-serif}.guide p+p{margin-top:8px}.guide b{display:block;font:400 17px/1.2 'Lilita One',system-ui,sans-serif;color:#b3005e}
+#champs,#champs fieldset{display:grid;gap:10px;border:0;padding:0;margin:0;min-width:0}#champs fieldset{grid-template-columns:1fr 1fr}
+#champs label,#champs legend{font:400 19px/1.25 'Lilita One',system-ui,sans-serif;color:#fff;text-shadow:0 .07em .1em #000c,0 0 .3em #0009}#champs legend{padding:0 0 6px}
+#champs label :is(input,textarea){margin-top:5px}#champs textarea{height:96px;display:block}#champs ::placeholder{color:#77718a;opacity:1}
+.avant{font-size:22px}.note{font:15px/1.3 system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000}
+.exemples{background:#fff;color:var(--n);border-radius:12px;padding:10px 14px;font:16px/1.35 system-ui,sans-serif;display:grid;gap:6px}.exemples .ok{color:#0a6b32}.exemples .ko{color:#b3001f}.exemples small{display:block;font-size:14px;color:#5b5470}
+#apercu{text-align:center;display:grid;gap:12px;color:#fff;font:400 20px/1.25 'Lilita One',system-ui,sans-serif;text-shadow:0 .07em .1em #000c,0 0 .3em #0009}
+.vraie{background:#fff;color:var(--n);text-shadow:none;border:5px solid var(--n);border-radius:18px;padding:22px 16px;display:grid;gap:8px;overflow-wrap:anywhere}.vraie b{font-weight:400;font-size:26px}.vraie small{font-size:17px;color:#5b5470}
+.mots{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.mots i{font-style:normal;background:#d9c8ff;border-radius:8px;padding:3px 10px}
+.question{background:#ffe03a;color:#16102b;text-shadow:none;border-radius:12px;padding:10px 14px}
+#corrige{background:#fff;color:#16102b}
 .logo{width:min(100%,380px);overflow:visible}
 .centre>.mo,.i .ic,.m .mo{animation:arrive .45s cubic-bezier(.2,1.6,.4,1) backwards}
 .m:nth-child(2) .mo{animation-delay:.06s}.m:nth-child(3) .mo{animation-delay:.12s}.m:nth-child(4) .mo{animation-delay:.18s}.m:nth-child(n+5) .mo{animation-delay:.24s}
@@ -251,8 +259,14 @@ const vues = {
   salon(v) {
     m.innerHTML = `<div class="centre"><div class="miroir"><div class="blee"></div>${['Chapeau', 'Visage', 'Couleur'].map((t, k) => `<button data-l="${k}" data-d="-1" aria-label="${t} précédent">◀</button><span>${t}</span><button data-l="${k}" data-d="1" aria-label="${t} suivant">▶</button>`).join('')}</div></div><button id="ouvre">Inventer une carte</button>
       <form hidden><div class="carte"><label><span id="ic"></span><select aria-label="Type de carte">${Object.entries(v.cats).map(([k, c]) => `<option value="${k}">${esc(c.nom)}</option>`).join('')}</select><svg class="fl" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="19" fill="#fff" stroke="#16102b" stroke-width="4"/><path d="M12 18l10 10 10-10" fill="none" stroke="#16102b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg></label>
-      <textarea maxlength="300" aria-label="Ta carte"></textarea><p id="aide"></p></div>
-      <button>Ajouter au jeu</button><p class="err" role="status"></p><button type="button" id="retour">◀ Retour</button></form>`;
+      <div class="guide"><p><b>Le jeu</b><span id="g-jeu"></span></p><p><b>À toi d'écrire</b><span id="g-ecris"></span></p></div></div>
+      <div id="champs"></div>
+      <div id="apercu" hidden></div>
+      <div class="exemples" id="ex"></div>
+      <p class="err" role="status"></p>
+      <button id="ajoute">Voir ma carte</button>
+      <button type="button" id="corrige" hidden>Je corrige</button>
+      <button type="button" id="retour">◀ Retour</button></form>`;
     let libres = null; const noms = m.querySelectorAll('.miroir span');
     const mire = () => { if (!$('.blee')) return; $('.blee').innerHTML = monstre(moi); $('#bete').innerHTML = monstre(moi); document.documentElement.style.setProperty('--moi', moi.couleur); noms[0].textContent = moi.deco[0] ? CHAPEAUX[moi.deco[0]][0] : 'Chapeau'; noms[1].textContent = moi.deco[1] ? VISAGES[moi.deco[1]][0] : 'Visage' };
     const pare = () => { mire(); envoieDeco(r => { libres = r.libres; if (moi.couleur !== r.couleur) { moi.couleur = r.couleur; mire() } }) };
@@ -264,20 +278,66 @@ const vues = {
       else if (libres?.length) moi.couleur = libres[(libres.indexOf(moi.couleur) + d + libres.length) % libres.length];
       pare();
     };
-    const f = $('form'), t = $('textarea'), dit = (x, ok) => { $('.err').textContent = x; $('.err').classList.toggle('ok', !!ok) };
-    const choisi = () => { const c = v.cats[$('select').value]; t.placeholder = c.ex; $('#aide').textContent = c.aide; $('#ic').innerHTML = icone(c.ic) };
-    $('select').onchange = choisi; choisi(); t.oninput = () => dit('');
-    const montre = oui => { f.hidden = !oui; $('#ouvre').hidden = oui; m.querySelector('.centre').hidden = oui; dit(''); m.scrollTop = 0; tasse() };
+    /* Inventer une carte : on explique le jeu, on donne les bons champs, puis on montre la carte telle qu'elle sera jouée avant de l'ajouter */
+    const f = $('form'), dit = (x, ok) => { $('.err').textContent = x; $('.err').classList.toggle('ok', !!ok) };
+    const zone = $('#champs'), genre = () => $('select').value, G = () => v.cats[genre()], val = n => zone.querySelector(`[name=${n}]`)?.value.trim() || '';
+    const nu = x => x.replaceAll('{A}', 'Karim').replaceAll('___', '……');
+    let vu = false, ailleurs = false, dernier = null;
+    const ligne = () => {
+      const g = G();
+      if (g.champs === 'mots') return `${val('a').replaceAll('=', ' ')} = ${[...zone.querySelectorAll('.mot')].map(x => x.value.replace(/[,=]/g, ' ').trim()).filter(Boolean).join(', ')}`;
+      if (g.champs === 'deux') return `${val('a').replaceAll('=', ' ')} = ${val('b').replaceAll('=', ' ')}`;
+      if (g.champs === 'ville') return `${val('a').replaceAll('=', ' ')} = ${ailleurs ? val('b').replaceAll('=', ' ') : 'Bosnie'}`;
+      return val('t');
+    };
+    /* la carte comme sur l'écran du jeu */
+    const rendu = l => {
+      const k = genre(), [a, b] = l.split(' = ');
+      if (k === 'imposteur') return `<small>Thème</small><b>${esc(a)}</b><div class="mots">${b.split(', ').map(x => `<i>${esc(x)}</i>`).join('')}</div>`;
+      if (k === 'prefere') return `<b>${esc(nu(a))}</b><small>ou</small><b>${esc(nu(b))}</b>`;
+      if (k === 'ville') return `<b>${esc(a)}</b><small>Réponse : ${esc(b)}</small>`;
+      const av = {qui: 'Qui de nous ', jamais: "Je n'ai jamais ", charge: 'Karim est accusé·e '}[k] || '';
+      return `<b>${esc(av + nu(l))}</b>`;
+    };
+    const etape = oui => { vu = oui; $('#apercu').hidden = $('#corrige').hidden = !oui; zone.hidden = $('#ex').hidden = m.querySelector('.guide').hidden = oui; $('#ajoute').textContent = oui ? "C'est bon, j'ajoute" : 'Voir ma carte'; $('select').disabled = oui; m.scrollTop = 0 };
+    const choisi = () => {
+      const g = G(), ph = x => esc(nu(x)); ailleurs = false; etape(false); dit('');
+      $('#ic').innerHTML = icone(g.ic); $('#g-jeu').textContent = g.jeu; $('#g-ecris').textContent = g.ecris;
+      const [a, b] = g.oui[0].split(' = '), champ = (n, t, p, max) => `<label>${t}<input name="${n}" maxlength="${max}" placeholder="${ph(p)}" autocomplete="off"></label>`;
+      zone.innerHTML = g.champs === 'mots' ? champ('a', 'Le thème', a, 50) + `<fieldset><legend>Les mots, un par case (4 minimum)</legend>${Array.from({length: 6}, (_, i) => `<input class="mot" maxlength="25" aria-label="Mot ${i + 1}" placeholder="${ph(b.split(', ')[i] || 'En plus')}" autocomplete="off">`).join('')}</fieldset>`
+        : g.champs === 'deux' ? champ('a', 'Premier choix', a, 85) + champ('b', 'Deuxième choix', b, 85)
+        : g.champs === 'ville' ? champ('a', 'Le nom', a, 40) + '<div class="outils"><button type="button" data-ou="0" aria-pressed="true">En Bosnie</button><button type="button" data-ou="1" aria-pressed="false">Pas en Bosnie</button></div><div id="ou" hidden>' + champ('b', "C'est où, ou c'est quoi ?", 'Croatie', 40) + '</div>'
+        : `<label>${g.avant ? `<span class="avant">${esc(g.avant)}</span>` : 'Ta carte'}<textarea name="t" maxlength="170" placeholder="${ph(g.oui[0])}"></textarea></label>`;
+      if (g.joueur || g.trou) zone.insertAdjacentHTML('beforeend', `<div class="outils">${g.joueur ? '<button type="button" data-met="{A}">+ un prénom</button>' : ''}${g.trou ? '<button type="button" data-met="___">+ un trou</button>' : ''}</div>${g.joueur ? '<p class="note">« {A} » deviendra le prénom d\'un joueur au hasard.</p>' : ''}`);
+      const av = g.avant ? g.avant.replace('…', ' ') : '';
+      $('#ex').innerHTML = g.oui.map(x => `<p class="ok">✓ ${esc(nu(av + x).replace(' = ', g.champs === 'deux' ? ' ou ' : ' : '))}</p>`).join('') + `<p class="ko">✗ ${esc(nu(g.non[0]))}<small>${esc(g.non[1])}</small></p>`;
+      dernier = zone.querySelector('input,textarea');
+    };
+    $('select').onchange = choisi; choisi();
+    zone.oninput = () => dit(''); zone.onfocusin = e => { if (e.target.matches('input,textarea')) dernier = e.target };
+    zone.onclick = e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.met) { const x = dernier, i = x.selectionStart ?? x.value.length, g = x.value.slice(0, i), d = x.value.slice(x.selectionEnd ?? i), mot = (g && !/\s$/.test(g) ? ' ' : '') + b.dataset.met + (d && !/^\s/.test(d) ? ' ' : ''); x.value = g + mot + d; x.focus(); x.setSelectionRange(i + mot.length, i + mot.length); dit('') }
+      if (b.dataset.ou) { ailleurs = b.dataset.ou === '1'; zone.querySelectorAll('[data-ou]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#ou').hidden = !ailleurs }
+    };
+    const montre = oui => { f.hidden = !oui; $('#ouvre').hidden = oui; m.querySelector('.centre').hidden = oui; if (vu) etape(false); dit(''); m.scrollTop = 0; tasse() };
     $('#ouvre').onclick = () => { montre(true); history.pushState({carte: 1}, '') };
+    $('#corrige').onclick = () => { etape(false); dit('') };
     $('#retour').onclick = () => { montre(false); if (history.state?.carte) history.back() };
     onpopstate = () => { if (f.isConnected) montre(false) }; // le bouton retour du téléphone marche aussi
-    t.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); f.requestSubmit() } };
+    f.onkeydown = e => { // Entrée passe au champ suivant, puis montre la carte
+      if (e.key !== 'Enter' || !e.target.matches('input,textarea')) return; e.preventDefault();
+      const l = [...zone.querySelectorAll('input,textarea')].filter(x => x.offsetParent), n = l[l.indexOf(e.target) + 1]; n && !n.value ? n.focus() : f.requestSubmit();
+    };
     f.onsubmit = async e => {
-      e.preventDefault();
+      e.preventDefault(); const b = $('#ajoute'); if (b.disabled) return; b.disabled = true;
       try {
-        const r = await post('perso', {genre: $('select').value, txt: t.value});
-        dit(r.erreur || 'Ajoutée !', !r.erreur); if (!r.erreur) t.value = '';
+        const r = await post('perso', {genre: genre(), txt: ligne(), essai: !vu});
+        if (r.erreur) { if (vu) etape(false); dit(r.erreur); $('.err').scrollIntoView({block: 'nearest'}) }
+        else if (!vu) { document.activeElement?.blur(); $('#apercu').innerHTML = `<div class="vraie">${rendu(r.carte)}</div><p>${esc(G().sert)}.</p><p class="question">${esc(G().question)}</p>`; dit(''); etape(true) }
+        else { choisi(); dit('Ajoutée !', true) }
       } catch { dit('Pas envoyé, réessaie.') }
+      b.disabled = false;
     };
   },
   texte(v) {
@@ -385,7 +445,7 @@ function affiche(d) {
   if (local && (voulu || performance.now() < sur)) Object.assign(d.moi, local);
   vue = d.vue; moi = d.moi; habille(vue.style, 360, 720);
   $('#tete').hidden = false;
-  $('#nom').textContent = d.moi.nom; $('#score').textContent = String(d.moi.score).replace('-', '−');
+  $('#nom').textContent = d.moi.nom; $('#score').textContent = String(d.moi.score).replace('-', '−') + (d.moi.mult > 1 ? ` · ×${String(d.moi.mult).replace('.', ',')}` : '');
   const qui = d.moi.i + d.moi.couleur + d.moi.deco; if ($('#bete').dataset.i !== qui) { $('#bete').dataset.i = qui; $('#bete').innerHTML = monstre(d.moi) }
   document.documentElement.style.setProperty('--moi', d.moi.couleur);
   const passif = ['attente', 'salon'].includes(vue.type) || vue.type === 'secret' && !vue.bouton;

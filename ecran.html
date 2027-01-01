@@ -141,6 +141,7 @@ button:focus-visible,input:focus-visible+span{outline:4px solid #fff;outline-off
 canvas.d{width:calc(36*var(--u));height:calc(36*var(--u));background:#fff;border:calc(.5*var(--u)) solid var(--bord);transform:rotate(-1.5deg)}
 .rev{animation:pop .35s backwards}
 @keyframes pop{from{opacity:0;transform:translateY(20px) scale(.9)}}
+.serie{display:block;white-space:nowrap;font-size:.82em;width:fit-content;margin:.15em auto 0;background:#ff5147;color:#fff;border-radius:.5em;padding:.05em .5em}.fois{background:#ff5147;color:#fff;border-radius:.4em;padding:0 .3em}
 .carte small{display:block;font-size:.72em}
 .carte .drole{display:flex;width:fit-content;align-items:center;justify-content:center;gap:.3em;background:#ff4fa3;color:#16102b;text-shadow:none;border-radius:.5em;margin-top:.3em;padding:.05em .5em}.drole .ic{width:1.5em;height:1.5em}
 .vrai{background:#ffd21f;color:#16102b}
@@ -548,6 +549,7 @@ function nomJeu(e, jeu) {
   const b = $('#jeu'); b.hidden = !jeu || SANS_NOM.includes(e.type);
   if (!b.hidden) b.innerHTML = `${icone(jeu.ic)}<span>${esc(jeu.nom)}</span>${e.num ? `<i>${esc(e.num)}</i>` : ''}`;
 }
+const fois = x => String(x).replace('.', ',');
 const grand = (j, o = {}) => `<div class="entre">${monstre(j, o).replace('"mo"', '"mo g"')}</div>`;
 const avecDessin = (e, h) => e.dessin ? `<div class="avec"><canvas class="d" width="800" height="800"></canvas><div style="width:100%;display:grid;justify-items:center;gap:1em">${h}</div></div>` : h;
 function traceDessin(e) {
@@ -617,7 +619,7 @@ const E = {
   },
   titre(e) { m.innerHTML = `<div class="entre">${icone(e.ic).replace('"ic"', '"ic saute"')}</div><div class="pan entre"><h1>${esc(e.nom)}</h1></div><p>${esc(e.regle)}</p>`; Son.jingle() },
   consigne(e) {
-    m.innerHTML = avecDessin(e, `${e.qui ? grand(e.qui, {cage: e.cage}) : e.ic ? icone(e.ic) : ''}${pan(e.titre)}<p>${esc(e.sous)}</p>`);
+    m.innerHTML = avecDessin(e, `${e.qui ? grand(e.qui, {cage: e.cage}) : e.ic ? icone(e.ic) : ''}${pan(e.titre)}<p>${esc(e.sous)}</p><div class="et" id="change" hidden></div>`);
     traceDessin(e); son([[440, .1], [660, .2]]);
   },
   message(e, d) {
@@ -669,7 +671,8 @@ const E = {
   },
   scores(e, d) {
     const js = [...d.joueurs].sort((a, b) => b.score - a.score), mx = Math.max(1, ...js.map(j => j.score));
-    m.innerHTML = (e.manche ? `<div class="et">${esc(e.manche)}</div>` : '') + pan(e.alcool ? "L'addition" : 'Les scores') + `<div class="pintes">${js.map((j, k) => `<div class="entre" style="animation-delay:${k * .1}s">${monstre(j, {roi: !k && j.score > 0})}${pinte(Math.max(0, j.score) / mx, !e.alcool)}<div class="carte">${esc(j.nom)}<br><span data-pts="${j.i}">${String(j.score).replace('-', '−')}</span>${j.gain ? ` (${j.gain > 0 ? '+' : '−'}${Math.abs(j.gain)})` : ''}</div></div>`).join('')}</div>`;
+    m.innerHTML = (e.manche ? `<div class="et">${esc(e.manche)}</div>` : '') + pan(e.alcool ? "L'addition" : 'Les scores') + `<div class="pintes">${js.map((j, k) => `<div class="entre" style="animation-delay:${k * .1}s">${monstre(j, {roi: !k && j.score > 0})}${pinte(Math.max(0, j.score) / mx, !e.alcool)}<div class="carte">${esc(j.nom)}<br><span data-pts="${j.i}">${String(j.score).replace('-', '−')}</span>${j.gain ? ` (${j.gain > 0 ? '+' : '−'}${Math.abs(j.gain)})` : ''}${j.serie > 1 ? `<span class="serie">Série de ${j.serie} ×${fois(j.mult)}</span>` : ''}</div></div>`).join('')}</div>`;
+    if (js.some(j => j.serie > 1)) { m.insertAdjacentHTML('beforeend', '<p>Série de victoires : points multipliés au prochain jeu</p>'); plusTard(Son.tada, 900) }
     Son.liquide(); for (const j of js) if (j.gain) compte($(`[data-pts="${j.i}"]`), j.score - j.gain, j.score); js.filter(j => j.gain > 0).forEach((_, i) => plusTard(() => Son.piece(i), 500 + i * 140));
   },
   final(e, d) {
@@ -728,7 +731,7 @@ function vivant(e, d) { // ce qui bouge pendant un écran
     Son.galop();
     for (const [i, n] of Object.entries(d.data.chutes || {})) if (chutes[i] !== n) { chutes[i] = n; trebuche($('#c' + i)) }
   }
-  if (e.type === 'gage' && d.data.pour) { const t = `Changer de gage : ${d.data.pour}/${d.data.faut} votes`, b = $('#change'); if (b.textContent !== t) { b.textContent = t; b.hidden = false; ajuste(); Son.pop() } }
+  if ((e.type === 'gage' || e.type === 'consigne') && d.data.pour) { const t = `${e.type === 'gage' ? 'Changer de gage' : 'Arrêter la plaidoirie'} : ${d.data.pour}/${d.data.faut} votes`, b = $('#change'); if (b.textContent !== t) { b.textContent = t; b.hidden = false; ajuste(); Son.pop() } }
   if (e.type === 'patate' && d.data.qui && d.data.qui.i !== porteur) { porteur = d.data.qui.i; $('#bombe').innerHTML = monstre(d.data.qui).replace('"mo"', '"mo g"') + pan(d.data.qui.nom); ajuste(); Son.voix(d.data.qui.i) }
   if (e.type === 'bouton' && d.data.pot) {
     const P = $('#pot'); P.textContent = d.data.pot; if (pot !== d.data.pot) { pot = d.data.pot; son([[200 + pot, .05]]); P.classList.remove('bat'); void P.offsetWidth; P.classList.add('bat'); Son.vite(1 + Math.min(.7, pot / 700)) }
@@ -769,7 +772,7 @@ function peint(d) {
   }
   ouverture = false;
   const nouveaux = new Set(d.joueurs.filter(j => !finis.has(j.i) && !d.en_jeu).map(j => j.i)); finis = new Map(d.joueurs.map(j => [j.i, j.fini]));
-  const h = d.joueurs.map(j => `<div class="j ${j.dort ? 'parti' : ''} ${nouveaux.has(j.i) ? 'neuf' : saut.has(j.i) ? 'la' : ''} ${attend && j.fini && !j.dort && d.en_jeu ? 'pret' : ''}" style="--c:${j.couleur}">${monstre(j, {dort: j.dort}).replace('"mo"', `"mo ${!d.en_jeu || (attend && !j.fini && !j.dort) ? 'saute' : ''}" data-d="${j.i}"`)}<b>${esc(j.nom)}${d.en_jeu ? '' : ` <span role="button" tabindex="0" data-vire="${j.i}" aria-label="Retirer ${esc(j.nom)}" style="cursor:pointer">×</span>`}</b>${d.en_jeu && j.dort ? `<button class="retire" data-vire="${j.i}" title="Retirer ${esc(j.nom)}" aria-label="Retirer ${esc(j.nom)}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 6l8 8M14 6l-8 8" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></svg></button>` : ''}</div>`).join('');
+  const h = d.joueurs.map(j => `<div class="j ${j.dort ? 'parti' : ''} ${nouveaux.has(j.i) ? 'neuf' : saut.has(j.i) ? 'la' : ''} ${attend && j.fini && !j.dort && d.en_jeu ? 'pret' : ''}" style="--c:${j.couleur}">${monstre(j, {dort: j.dort}).replace('"mo"', `"mo ${!d.en_jeu || (attend && !j.fini && !j.dort) ? 'saute' : ''}" data-d="${j.i}"`)}<b>${esc(j.nom)}${d.en_jeu && j.mult > 1 ? ` <span class="fois">×${fois(j.mult)}</span>` : ''}${d.en_jeu ? '' : ` <span role="button" tabindex="0" data-vire="${j.i}" aria-label="Retirer ${esc(j.nom)}" style="cursor:pointer">×</span>`}</b>${d.en_jeu && j.dort ? `<button class="retire" data-vire="${j.i}" title="Retirer ${esc(j.nom)}" aria-label="Retirer ${esc(j.nom)}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 6l8 8M14 6l-8 8" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></svg></button>` : ''}</div>`).join('');
   if (h.replace(/ neuf | la /g, '  ') !== troupe.replace(/ neuf | la /g, '  ')) { troupe = h; $('#js').innerHTML = h; $('#js').querySelectorAll('.mo').forEach(x => x.style.animationDelay = -x.dataset.d * .17 + 's'); ajuste() }
   document.body.classList.toggle('jeu', d.en_jeu); menu(d); Son.pause(d.pause);
   const b = $('#temps'); b.getAnimations().forEach(a => a.cancel()); tics.forEach(clearTimeout); tics = [];

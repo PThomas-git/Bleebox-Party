@@ -37,6 +37,46 @@ CATS = {  # clé : (nom, dessin, aide, exemple)
     "aveu": ("Qui a écrit ça ?", "lettre", "Un sujet d'aveu", "Mon pire mensonge à mes parents"),
     "ville": ("Bosnie ou pas", "bosnie", "nom = pays", "Mostar = Bosnie"),
 }
+# Ce qu'on explique à quelqu'un qui invente une carte : à quoi elle sert, quoi écrire, et l'erreur classique.
+# avant : début de phrase déjà écrit. question : à se poser devant l'aperçu. sert : ce que les joueurs en feront.
+GUIDE = {
+    "qui": {"jeu": "Tout le monde vote pour la personne du groupe qui correspond le mieux.", "ecris": "La fin de la phrase : un défaut, une habitude, une bêtise.", "avant": "Qui de nous…",
+            "oui": ["a déjà vomi dans un Uber ?", "survivrait le moins longtemps en prison ?"], "non": ["Karim est nul", "ne désigne personne : on doit pouvoir voter pour n'importe qui"],
+            "sert": "Chacun vote pour quelqu'un du groupe", "question": "On peut répondre par le prénom de quelqu'un ici ?"},
+    "jamais": {"jeu": "Chacun répond en secret « coupable » ou « innocent », puis on devine combien l'ont fait.", "ecris": "Une chose que certains ont faite et d'autres non.", "avant": "Je n'ai jamais…",
+               "oui": ["menti sur mon CV", "fait semblant de dormir pour éviter quelqu'un"], "non": ["j'aime les chiens", "ce n'est pas une chose qu'on a faite ou pas"],
+               "sert": "Chacun répond : coupable ou innocent", "question": "On peut répondre « je l'ai fait » ou « je ne l'ai pas fait » ?"},
+    "gage": {"jeu": "Le perdant d'un jeu doit le faire tout de suite, devant les autres.", "ecris": "Un ordre clair et faisable ici, en une minute environ.", "joueur": 1,
+             "oui": ["Appelle {A} « mon roi » jusqu'à minuit.", "Imite un animal, les autres devinent."], "non": ["Sauter en parachute", "impossible à faire ce soir"],
+             "sert": "Le perdant doit le faire maintenant", "question": "C'est faisable ici, ce soir ?"},
+    "gage_alcool": {"jeu": "Le perdant d'un jeu doit le faire tout de suite. Seulement si l'alcool est activé.", "ecris": "Un ordre avec une gorgée dedans.", "joueur": 1,
+                    "oui": ["Trinque avec {A}.", "Bois 2 gorgées, puis distribues-en 3."], "non": ["La bière", "ce n'est pas un ordre"],
+                    "sert": "Le perdant doit le faire maintenant", "question": "On comprend tout de suite quoi faire ?"},
+    "punch": {"jeu": "Deux joueurs complètent la même phrase, les autres votent pour la plus drôle.", "ecris": "Une phrase à compléter. Laisse le trou, n'écris pas la réponse.", "joueur": 1, "trou": 1,
+              "oui": ["Le pire tatouage de {A} : ___", "Le pire truc à dire à un enterrement : ___"], "non": ["Le pire tatouage : un dauphin", "la réponse est déjà dedans"],
+              "sert": "Deux joueurs remplissent le trou", "question": "On peut inventer plein de réponses différentes ?"},
+    "prefere": {"jeu": "Chacun choisit son camp, la majorité gagne.", "ecris": "Deux choix aussi durs l'un que l'autre.", "joueur": 1, "champs": "deux",
+                "oui": ["Perdre ton téléphone = Perdre ton permis", "Être moche et riche = Être canon et à découvert"], "non": ["Gagner au loto ou se casser une jambe", "trop facile, tout le monde répond pareil"],
+                "sert": "Chacun choisit un des deux", "question": "Tu hésiterais vraiment entre les deux ?"},
+    "bluff": {"jeu": "Un joueur donne la vraie réponse sur lui, les autres inventent des fausses, puis on cherche la vraie.", "ecris": "Une question sur la vie d'un joueur. Le prénom sera tiré au hasard.", "joueur": 1, "trou": 1,
+              "oui": ["Le pire achat de {A} : ___", "Le métier dont {A} rêvait à 8 ans : ___"], "non": ["La capitale de la France : ___", "ça ne parle pas d'un joueur"],
+              "sert": "Le joueur tiré au sort dit la vérité, les autres mentent", "question": "N'importe qui ici aurait une vraie réponse ?"},
+    "dessin": {"jeu": "Un joueur la dessine, les autres inventent de faux titres.", "ecris": "Une scène courte et bizarre, qu'on peut dessiner.", "joueur": 1,
+               "oui": ["{A} en boîte de nuit", "Un vampire à la plage"], "non": ["La liberté", "ça ne se dessine pas"],
+               "sert": "Un joueur doit dessiner ça", "question": "Tu saurais quoi dessiner ?"},
+    "imposteur": {"jeu": "Tout le monde reçoit le même mot, sauf l'imposteur. Chacun donne un indice pour prouver qu'il le connaît.", "ecris": "Un thème, puis au moins 4 mots de ce thème. Des mots, pas des phrases.", "champs": "mots",
+                  "oui": ["Au petit-déj = Croissant, Café, Confiture, Pizza froide", "Métiers = Dentiste, Curé, Huissier, Dictateur"], "non": ["Hier j'ai mangé un croissant", "une phrase : on ne peut pas la faire deviner"],
+                  "sert": "Un de ces mots sera le mot secret", "question": "Chaque mot va avec le thème, et tout le monde le connaît ?"},
+    "charge": {"jeu": "Un joueur est accusé, un autre le défend à voix haute, le jury juge.", "ecris": "Un crime ridicule, à défendre à l'oral.", "avant": "Karim est accusé·e d'avoir…",
+               "oui": ["fini les chips", "pété dans un ascenseur et accusé un enfant"], "non": ["Karim est moche", "ce n'est pas un crime, rien à défendre"],
+               "sert": "L'avocat devra défendre ça", "question": "On pourrait trouver des excuses à ça ?"},
+    "aveu": {"jeu": "Tout le monde répond à ton sujet par un aveu anonyme, puis on devine qui a écrit quoi.", "ecris": "Le sujet, pas ton aveu. Ce sont les autres qui avouent.",
+             "oui": ["Mon pire mensonge à mes parents", "Un truc que j'ai cassé sans jamais l'avouer"], "non": ["J'ai cassé le vase de ma mère", "c'est un aveu : écris plutôt le sujet"],
+             "sert": "Chacun devra avouer quelque chose là-dessus", "question": "Tout le monde ici aurait un truc à avouer là-dessus ?"},
+    "ville": {"jeu": "Un nom s'affiche, on a 7 secondes pour dire si c'est en Bosnie.", "ecris": "Un vrai nom de ville, ou un piège qui sonne pareil.", "champs": "ville",
+              "oui": ["Mostar = Bosnie", "Bergerac = Dordogne"], "non": ["J'adore la Bosnie", "ce n'est pas un nom"],
+              "sert": "Les joueurs répondent : Bosnie ou pas", "question": "Tu es sûr·e de la réponse ?"},
+}
 THEMES = {  # clé : (nom, dessin, mots qui classent une carte du jeu dans ce thème)
     "sexe": ("Sexe", "bouche", r"sex|couch|nude|orgasm|jou(ir|ie|iss)|porno|pénis|clitoris|accouch|film x|onlyfans|plan (cul|à trois)|partouz|érecti|"
              r"capote|lubrifi|strip|masturb|crush|tinder|fétiche|conquête|partenaires|coquin|simule|l'amour|(?<!pèterait )au lit|en plein acte|orgie|naturiste|"
@@ -90,6 +130,100 @@ def carte(k, ligne):
     if k == "charge" and not re.match(r"(d['’]|de |du |des )", ligne, re.I):
         ligne = "d'avoir " + ligne
     return ligne
+
+
+PARTICIPE = r"(pas |bien |mal |trop |vraiment |presque |osé |tout |déjà |été )*\S*(é|ée|és|ées|i|is|it|u|us|ert|ait|aint|eint|oint|ort|os)\b"
+
+
+def verifie(k, txt):
+    """Carte écrite par quelqu'un qui ne connaît peut-être pas le jeu : renvoie la ligne propre, ou explique quoi changer.
+    Plus exigeant que carte(), qui accepte tout ce qui est jouable."""
+    txt = " ".join(txt.split())
+    if k in DEBUTS:
+        txt = re.sub(DEBUTS[k], "", txt, flags=re.I)
+    if k == "jamais":
+        txt = re.sub(r"^jamais\W+", "", txt, flags=re.I)
+    if len(re.findall(r"[^\W\d_]", txt)) < 2:
+        raise ValueError("Écris ta carte d'abord.")
+    if re.match(TITRE, txt, re.I) or txt.startswith("#"):
+        raise ValueError("Commence par une lettre.")
+    g = GUIDE[k]
+    if re.search(r"[{}]", txt.replace("{A}", "")) or "{A}" in txt and not g.get("joueur"):
+        raise ValueError("Pas d'accolades ici." if g.get("joueur") else "Pas de prénom au hasard dans ce jeu.")
+    if "__" in txt and not g.get("trou"):
+        raise ValueError("Pas de trou à remplir dans ce jeu.")
+    je = re.match(r"(je|j['’]|tu|il|elle|on)(\b|(?<=['’]))", txt, re.I)
+    if k == "qui" and je:
+        raise ValueError("Ta phrase suit « Qui de nous… ». Exemple : a déjà vomi dans un Uber ?")
+    if k == "jamais" and not re.match(PARTICIPE, txt, re.I):
+        raise ValueError("Ta phrase suit « Je n'ai jamais… ». Écris « mangé », « menti », « fait »… pas « manger » ni « je mange ».")
+    if k in ("gage", "gage_alcool"):
+        if je or txt.endswith("?") or re.match(r"\w+(er|ir)\b|boire\b", txt, re.I):
+            raise ValueError("Un gage est un ordre. Exemple : " + g["oui"][0].replace("{A}", "Karim"))
+        if len(txt.split()) < 3:
+            raise ValueError("Trop court : dis exactement quoi faire.")
+        if k == "gage_alcool" and not re.search(THEMES["alcool"][2] + r"|\bboi|\bbuv|verre|shot|cul sec|pinte", txt, re.I):
+            raise ValueError("Il manque la gorgée. Sinon, mets ta carte dans « Gages ».")
+    if k in ("punch", "bluff"):
+        if k == "bluff" and "{A}" not in txt:
+            raise ValueError("Ça doit parler d'un joueur : touche « + un prénom » là où il va dans la phrase.")
+        if je and "___" not in txt:
+            raise ValueError("Écris la phrase à compléter, pas ta réponse. Exemple : " + g["oui"][0].replace("{A}", "Karim"))
+        txt = re.sub(r"_{2,}", "___", txt)
+        if "___" not in txt:
+            if re.search(r":\s*\S", txt):
+                raise ValueError("N'écris pas la réponse : remplace-la par un trou, les joueurs la trouveront.")
+            txt = txt.rstrip(" :.?…") + " : ___"
+        if txt.count("___") > 1:
+            raise ValueError("Un seul trou par phrase.")
+    if k == "dessin":
+        if je or txt.endswith("?"):
+            raise ValueError("Écris une scène à dessiner. Exemple : Un vampire à la plage")
+        if len(txt) > 70:
+            raise ValueError("Trop long à dessiner : 70 lettres maximum.")
+    if k == "aveu":
+        if re.match(r"j['’]|je\b", txt, re.I):
+            raise ValueError("Ça, c'est un aveu. Écris le sujet, les autres avoueront. Exemple : Mon pire mensonge à mes parents")
+        if not re.match(r"(mon|ma|mes|un|une|le|la|les|ce|celui|celle|l['’]|quelque chose|quelqu['’]un)(\b|(?<=['’]))", txt, re.I) or len(txt.split()) < 2:
+            raise ValueError("Commence par « Mon pire… », « Un truc que j'ai… » ou « La fois où… »")
+    if k == "charge":
+        if je or re.match(r"(est|a|sont|ont)\b", txt, re.I):
+            raise ValueError("Ta phrase suit « Karim est accusé·e d'avoir… ». Exemple : fini les chips")
+        if not re.match(r"(d['’]|de |du |des )", txt, re.I) and not re.match(PARTICIPE, txt, re.I):
+            raise ValueError("Ta phrase suit « Karim est accusé·e d'avoir… ». Écris « volé », « mangé », « fait »…")
+    if k in ("prefere", "imposteur", "ville"):
+        a, e, b = (x.strip() for x in txt.partition("="))
+        if not a or not b:
+            raise ValueError({"prefere": "Il faut deux choix.", "imposteur": "Il faut un thème et des mots.", "ville": "Il faut un nom et sa réponse."}[k])
+        if "=" in b:
+            raise ValueError("Enlève le signe « = ».")
+        if k == "prefere" and norm(a) == norm(b):
+            raise ValueError("Tes deux choix sont les mêmes.")
+        if k == "ville" and len(a.split()) > 4:
+            raise ValueError("Juste un nom, pas une phrase.")
+        if k == "imposteur":
+            mots = [m.strip() for m in b.split(",") if m.strip()]
+            if len(a) > 50:
+                raise ValueError("Ton thème est trop long. Exemple : Au petit-déj")
+            for m in mots:
+                if len(m.split()) > 3 or len(m) > 25 or re.search(r"[.?!]", m) or re.match(r"(je|tu|il|elle|on|nous|vous)\s|j['’]", m, re.I):
+                    raise ValueError("« %s » est une phrase. Il faut un mot, 3 au maximum (comme « Pizza froide »)." % m)
+            if len({norm(m) for m in mots}) < len(mots):
+                raise ValueError("Tu as mis deux fois le même mot.")
+            if len(mots) < 4:
+                raise ValueError("Il faut au moins 4 mots, sinon l'imposteur devine trop vite.")
+            b = ", ".join(mots)
+        txt = a + " = " + b
+    l = carte(k, txt)
+    return l if isinstance(l, str) else txt
+
+
+def conseil(k, ligne):
+    """Pour l'éditeur du PC : ce qui semble hors sujet, sans empêcher la carte d'être jouée."""
+    try:
+        verifie(k, ligne)
+    except ValueError as e:
+        return str(e)
 
 
 def themes_de(k, ligne):
@@ -313,10 +447,10 @@ class Cartes:
         return t not in self.themes_off()
 
     def etat(self):
-        p, vues = self.actif(), lambda q: {k: [{"l": l, "e": e} for l, _, e in self.lignes(k, q["txt"][k])] for k in CATS}
+        p, vues = self.actif(), lambda q: {k: [{"l": l, "e": e, "w": None if e else conseil(k, l)} for l, _, e in self.lignes(k, q["txt"][k])] for k in CATS}
         return {
             "sous": self.r["sous"], "profil": self.r["profil"], "profils": list(self.profils),
-            "cats": {k: {"nom": v[0], "ic": v[1], "aide": v[2], "ex": v[3], "n": sum(map(len, self.jouables(k))),
+            "cats": {k: {"nom": v[0], "ic": v[1], "aide": v[2], "ex": v[3], "guide": GUIDE[k], "n": sum(map(len, self.jouables(k))),
                          "base": [{"l": l, "t": t, "oui": allumee(p, k, l, t)} for l, t in BASE[k]]} for k, v in CATS.items()},
             "themes": {k: {"nom": v[0], "ic": v[1], "off": k in p["themes_off"]} for k, v in THEMES.items()},
             "txt": p["txt"], "lignes": vues(p), "off": p["off"], "base_off": p["base_off"],
